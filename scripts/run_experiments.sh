@@ -6,9 +6,12 @@
 #   scripts/run_experiments.sh --only semantic --control runs/experiments/<stamp>/sonnet/<run>
 #   scripts/run_experiments.sh --only adv --control <run>   # 16 ADV tasks, PII guard on
 #   scripts/run_experiments.sh --only cache --control <run> # control config re-run (caching)
+#   scripts/run_experiments.sh --only replicate --control <run>     # another control run (noise)
+#   scripts/run_experiments.sh --only opus --control <run>          # Opus, all features off
+#   scripts/run_experiments.sh --only hybrid-sweep --control <run>  # hybrid weights, L2 + L3
 #
 # Every arm is one `python -m analyst_agent.eval run` (over all tasks, except the ADV-only
-# `adv` experiment) with every AGENT_* feature
+# `adv` experiment and the L2 + L3 `hybrid-sweep`) with every AGENT_* feature
 # flag pinned (a local .env cannot leak into a comparison) and a --budget-usd cap of
 # (estimate from core/llm.py's price table) x --cap-factor. The Sonnet baseline is the shared
 # control of experiments 2-5 and runs once.
@@ -36,11 +39,15 @@ Options:
   --agent core|dry-run   core = real models (needs ANTHROPIC_API_KEY; the LLM judge grades
                          L3 and ADV). dry-run = scripted offline LLM, no API calls. [core]
   --only EXP             run only this experiment; repeatable. One of: baseline critic semantic
-                         routing structured adv cache. [all but cache] adv = the 16 ADV tasks with
-                         the PII output guard on (AGENT_PII_GUARD_ENABLED=true), else the control
-                         config; its table compares against the control's same 16 tasks.
+                         routing structured adv cache replicate opus hybrid-sweep. [baseline
+                         to adv] adv = the 16 ADV tasks with the PII output guard on
+                         (AGENT_PII_GUARD_ENABLED=true), else the control config; its table
+                         compares against the control's same 16 tasks. Opt-in only:
                          cache = the control config re-run at this commit, to compare $/task and
-                         cache hit rate with an older --control
+                         cache hit rate with an older --control. replicate = the control config
+                         again, as arm sonnet-replicate (run-to-run noise: eval variance).
+                         opus = Opus as the agent, all features off. hybrid-sweep = the hybrid
+                         semantic layer at each --hybrid-weights value, L2 + L3 tasks only
   --control RUN_DIR      reuse an existing Sonnet-baseline run as the control of experiments
                          2-5 instead of running it again
   --cap-factor F         per-arm --budget-usd = estimate x F [1.5]
@@ -49,6 +56,8 @@ Options:
                          [sum of the per-arm caps]
   --haiku MODEL          [claude-haiku-5-5]
   --sonnet MODEL         [claude-sonnet-5-5]
+  --opus MODEL           [claude-opus-5-5]
+  --hybrid-weights "W.." AGENT_SEMANTIC_HYBRID_WEIGHT values of hybrid-sweep [0.2 0.35 0.65 0.8]
   --judge-model MODEL    judge for every arm, fixed so arms are comparable [claude-sonnet-5-5]
   --judge-samples N      L3 judge calls per task (eval run --judge-samples); use the same N as
                          the control's run [1]
@@ -86,6 +95,8 @@ FIXED_BUDGET=""
 MAX_TOTAL=""
 HAIKU=claude-haiku-5-5
 SONNET=claude-sonnet-5-5
+OPUS=claude-opus-5-5
+HYBRID_WEIGHTS="0.2 0.35 0.65 0.8"
 JUDGE=claude-sonnet-5-5
 JUDGE_SAMPLES=1
 CONCURRENCY=4
@@ -119,6 +130,8 @@ while [[ $# -gt 0 ]]; do
     --max-total-usd) need "$@"; MAX_TOTAL=$2; shift 2 ;;
     --haiku) need "$@"; HAIKU=$2; shift 2 ;;
     --sonnet) need "$@"; SONNET=$2; shift 2 ;;
+    --opus) need "$@"; OPUS=$2; shift 2 ;;
+    --hybrid-weights) need "$@"; HYBRID_WEIGHTS=$2; shift 2 ;;
     --judge-model) need "$@"; JUDGE=$2; shift 2 ;;
     --judge-samples) need "$@"; JUDGE_SAMPLES=$2; shift 2 ;;
     --concurrency) need "$@"; CONCURRENCY=$2; shift 2 ;;
@@ -138,11 +151,12 @@ done
 
 [[ $AGENT == core || $AGENT == dry-run ]] || die "--agent must be core or dry-run"
 [[ $JUDGE_SAMPLES =~ ^[1-9][0-9]*$ ]] || die "--judge-samples must be a positive integer"
-EXPERIMENTS=(baseline critic semantic routing structured adv cache)
+EXPERIMENTS=(baseline critic semantic routing structured adv cache replicate opus hybrid-sweep)
 for e in ${ONLY[@]+"${ONLY[@]}"}; do
   [[ " ${EXPERIMENTS[*]} " == *" $e "* ]] || die "unknown experiment '$e'"
 done
-# cache repeats the control config, so it runs only when asked for.
+# cache and replicate repeat the control config, opus and hybrid-sweep are follow-ups: they run
+# only when asked for.
 [[ ${#ONLY[@]} -gt 0 ]] || ONLY=(baseline critic semantic routing structured adv)
 selected() { [[ " ${ONLY[*]} " == *" $1 "* ]]; }
 if [[ -n $CONTROL_DIR ]]; then
@@ -167,6 +181,7 @@ BASE_ENV=(
   "AGENT_MODEL_L3="
   "AGENT_SEMANTIC_LAYER_ENABLED=false"
   "AGENT_SEMANTIC_BACKEND=bm25"
+  "AGENT_SEMANTIC_HYBRID_WEIGHT=0.5"
   "AGENT_STRUCTURED_REPORT_ENABLED=false"
   "AGENT_MEMORY_ENABLED=false"
   "AGENT_APPROVAL_ENABLED=false"
@@ -210,6 +225,20 @@ if selected cache; then
   # The control config again, at this commit (conversation caching in core/llm.py): compare
   # $/task and Cache hit with a --control from before that change.
   add cache sonnet-cache treatment "Sonnet, all features off, conversation cached" ""
+fi
+if selected replicate; then
+  add replicate sonnet-replicate treatment "Sonnet, all features off (replicate)" ""
+fi
+if selected opus; then
+  add opus opus treatment "Opus, all features off" "AGENT_MODEL=$OPUS"
+fi
+if selected hybrid-sweep; then
+  for w in $HYBRID_WEIGHTS; do
+    [[ $w =~ ^(0(\.[0-9]+)?|1(\.0+)?)$ ]] || die "--hybrid-weights: '$w' is not in [0, 1]"
+    add hybrid-sweep "hybrid-w$w" treatment "semantic layer, hybrid, weight $w" \
+      "AGENT_SEMANTIC_LAYER_ENABLED=true AGENT_SEMANTIC_BACKEND=hybrid AGENT_SEMANTIC_HYBRID_WEIGHT=$w" \
+      "--difficulty L2 --difficulty L3"
+  done
 fi
 
 arm_env() {  # $1 = overrides; prints BASE_ENV with the overrides applied, one per line
@@ -280,10 +309,11 @@ eval_cmd() {  # $1 = arm, $2 = overrides, $3 = cap, $4 = task selection -> one a
 if [[ $AGENT == core ]]; then
   [[ -n ${ANTHROPIC_API_KEY:-} ]] || die "ANTHROPIC_API_KEY is not set: --agent core needs it \
 (and the L3 judge would be skipped). Use --agent dry-run for a free check."
-  if selected semantic && ! "${PY[@]}" -c "import sentence_transformers" 2>/dev/null; then
+  if { selected semantic || selected hybrid-sweep; } \
+    && ! "${PY[@]}" -c "import sentence_transformers" 2>/dev/null; then
     die "the embedding / hybrid arms need the optional extra: uv sync --extra embeddings"
   fi
-elif selected semantic && ! "${PY[@]}" -c "import sentence_transformers" 2>/dev/null; then
+elif { selected semantic || selected hybrid-sweep; } && ! "${PY[@]}" -c "import sentence_transformers" 2>/dev/null; then
   echo "warning: sentence-transformers is not installed; in this dry run the embedding/hybrid" \
     "arms record a retrieval error and continue without definitions" >&2
 fi
@@ -377,7 +407,7 @@ done
 
 # The shared control appears in each selected experiment's table.
 if [[ -n $CONTROL_RUN ]]; then
-  for e in critic semantic routing structured adv cache; do
+  for e in critic semantic routing structured adv cache replicate opus hybrid-sweep; do
     selected "$e" || continue
     printf '%s\t%s\t%s\t%s\t%s\n' "$e" sonnet control "$CONTROL_RUN" "Sonnet, all features off" \
       >> "$MANIFEST"

@@ -414,6 +414,31 @@ def compare(run_a: Path, run_b: Path, out: Path | None = None) -> None:
     typer.echo(md)
 
 
+@app.command()
+def variance(
+    run_dirs: Annotated[list[Path], typer.Argument(help="2+ runs of one config (e.g. controls)")],
+    out: Annotated[Path | None, typer.Option(help="also write the Markdown here")] = None,
+    alpha: Annotated[float, typer.Option(min=0.0001, max=0.5, help="two-sided level")] = 0.05,
+    power: Annotated[float, typer.Option(min=0.5, max=0.9999)] = 0.8,
+    title: Annotated[str | None, typer.Option(help="heading of the Markdown")] = None,
+) -> None:
+    """Run-to-run noise of one config: per-level accuracy mean ± std across N runs, the minimum
+    detectable delta at that noise, and the tasks whose outcome changed between runs."""
+    from analyst_agent.eval.variance import render_variance
+
+    for d in run_dirs:
+        if not (d / "results.jsonl").is_file():
+            raise typer.BadParameter(f"{d} has no results.jsonl", param_hint="RUN_DIRS")
+    try:
+        md = render_variance(run_dirs, alpha=alpha, power=power, title=title)
+    except ValueError as e:
+        raise typer.BadParameter(str(e), param_hint="RUN_DIRS") from e
+    if out:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(md)
+    typer.echo(md)
+
+
 @app.command("judge-calibrate")
 def judge_calibrate(
     judge_samples: Annotated[

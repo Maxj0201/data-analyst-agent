@@ -16,6 +16,7 @@ from analyst_agent.eval.experiments import (
     CRITIC_PROFILE,
     HAIKU,
     MODEL_PROFILES,
+    OPT_IN,
     PLAN,
     SONNET,
     agent_profile,
@@ -222,8 +223,8 @@ def test_script_help_and_print_commands() -> None:
         cwd=REPO,
     )
     cmds = [ln for ln in out.stdout.splitlines() if "analyst_agent.eval run" in ln]
-    # Every PLAN arm except cache, which repeats the control config and runs only when asked.
-    assert len(cmds) == sum(len(arms) for exp, _, arms in PLAN if exp != "cache")
+    # Every PLAN arm except the opt-in experiments, which run only when asked for.
+    assert len(cmds) == sum(len(arms) for exp, _, arms in PLAN if exp not in OPT_IN)
     assert all("--budget-usd" in c and "--judge-model claude-sonnet-5-5" in c for c in cmds)
 
 
@@ -639,3 +640,60 @@ def test_script_adv_only_arm_and_judge_samples(tmp_path: Path) -> None:
         cwd=REPO,
     )
     assert bad.returncode == 2 and "--judge-samples" in bad.stderr
+
+
+def test_script_opt_in_experiments(tmp_path: Path) -> None:
+    env = {**os.environ, "PYTHON": sys.executable}
+    env.pop("ANTHROPIC_API_KEY", None)
+    control = tmp_path / "control"
+    control.mkdir()
+    (control / "results.jsonl").write_text("")
+    ctrl = ["--control", str(control)]  # reused, so no control arm is planned
+
+    def commands(*args: str) -> str:
+        return subprocess.run(
+            [
+                "bash",
+                str(SCRIPT),
+                "--agent",
+                "dry-run",
+                "--print-commands",
+                "--out",
+                "runs/x",
+                *args,
+            ],
+            capture_output=True,
+            text=True,
+            env=env,
+            check=True,
+            cwd=REPO,
+        ).stdout
+
+    sweep = commands("--only", "hybrid-sweep", "--budget-usd", "4", *ctrl)
+    runs = [ln for ln in sweep.splitlines() if "analyst_agent.eval run" in ln]
+    assert len(runs) == 4 and all("--difficulty L2 --difficulty L3" in c for c in runs)
+    for w in ("0.2", "0.35", "0.65", "0.8"):
+        assert f"AGENT_SEMANTIC_HYBRID_WEIGHT={w} " in sweep and f"hybrid-w{w}" in sweep
+    assert "AGENT_SEMANTIC_BACKEND=hybrid" in sweep and "cap $4 " in sweep
+    opus = commands("--only", "opus", "--opus", "claude-opus-x", *ctrl)
+    assert "AGENT_MODEL=claude-opus-x " in opus and "/opus" in opus
+    rep = commands("--only", "replicate", *ctrl)
+    assert "sonnet-replicate" in rep and "AGENT_MODEL=claude-sonnet-5-5 " in rep
+    bad = subprocess.run(
+        [
+            "bash",
+            str(SCRIPT),
+            "--agent",
+            "dry-run",
+            "--print-commands",
+            "--only",
+            "hybrid-sweep",
+            "--hybrid-weights",
+            "0.2 1.5",
+        ],
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=REPO,
+    )
+    assert bad.returncode == 2 and "'1.5' is not in [0, 1]" in bad.stderr
