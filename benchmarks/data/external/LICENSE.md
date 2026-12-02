@@ -9,13 +9,13 @@ tasks from them with pandas.
 
 | | |
 |---|---|
-| Source | <https://archive.ics.uci.edu/dataset/222/bank+marketing>: `bank.zip` → `bank.csv` inside the dataset archive |
+| Source | <https://archive.ics.uci.edu/dataset/222/bank+marketing>: bank.zip → bank.csv inside the dataset archive |
 | DOI | [10.24432/C5K306](https://doi.org/10.24432/C5K306) |
 | Licence | [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/legalcode) |
 | Creators | Sérgio Moro, Paulo Rita, Paulo Cortez |
-| Changes | None to the content. The file was renamed from `bank.csv` to `bank_marketing.csv`, so the agent's table is called `bank_marketing`. |
+| Changes | None to the content. The file was renamed from bank.csv to `bank_marketing.csv`, so the agent's table is called `bank_marketing`. |
 | SHA-256 | `dc8d576e9bda0f41ee891251bd84bab9a39ce576cba715aac08adc2374a01fde` |
-| Size | 461,474 bytes; 4,521 rows (a 10% random sample of `bank-full.csv`), 17 columns, `;`-separated |
+| Size | 461,474 bytes; 4,521 rows (a 10% random sample of the full 45,211-row bank-full.csv), 17 columns, `;`-separated |
 | Retrieved | 2026-12-02 |
 
 Citation requested by the creators:
