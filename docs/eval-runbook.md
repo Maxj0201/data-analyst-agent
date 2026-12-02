@@ -599,7 +599,9 @@ AGENT_SEMANTIC_LAYER_ENABLED=true AGENT_SEMANTIC_BACKEND=embedding uv run python
 AGENT_SEMANTIC_LAYER_ENABLED=true AGENT_SEMANTIC_BACKEND=hybrid uv run python -m analyst_agent.eval run --agent core --judge-model claude-sonnet-5-5 --concurrency 4 --timeout 600 --budget-usd 6.42 --no-routing --semantic-layer --runs-dir runs/experiments/manual/semantic-hybrid
 ```
 
-`hybrid` uses `AGENT_SEMANTIC_HYBRID_WEIGHT=0.5` (the default).
+`hybrid` uses `AGENT_SEMANTIC_HYBRID_WEIGHT=0.5`, the default when this arm was published;
+`run_experiments.sh` pins it so the arm stays comparable. The default is 0.8 since the
+2026-12-02 hybrid-sweep.
 
 ### 4. Routing on vs off
 
