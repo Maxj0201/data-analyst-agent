@@ -2864,6 +2864,272 @@ def build_v2_tasks(d: dict[str, pd.DataFrame]) -> list[TaskSpec]:
 
 
 # --------------------------------------------------------------------------------------------
+# External dataset (opt-in tag `external`): UCI Bank Marketing, vendored unmodified
+# --------------------------------------------------------------------------------------------
+
+# benchmarks/data/external/ holds third-party files that are copied, never generated: see its
+# LICENSE.md. The checksum pins the exact bytes the ground truth below was computed from.
+EXTERNAL_SRC = Path(__file__).resolve().parent / "external"
+BANK_FILE = "bank_marketing.csv"
+BANK_SHA256 = "dc8d576e9bda0f41ee891251bd84bab9a39ce576cba715aac08adc2374a01fde"
+BANK = [f"data/external/{BANK_FILE}"]
+EXTERNAL_TAGS = ["external", "banking"]
+AGE_BANDS = [
+    (0, 29, "under 30"),
+    (30, 39, "30-39"),
+    (40, 49, "40-49"),
+    (50, 59, "50-59"),
+    (60, 200, "60 and over"),
+]
+CONTACT_BUCKETS = [(1, 1, "1"), (2, 2, "2"), (3, 3, "3"), (4, 10_000, "4 or more")]
+MIN_JOB_CLIENTS = 100
+
+
+def load_external(data_dir: Path) -> pd.DataFrame:
+    """Copy the vendored bank file into ``data_dir/external`` (unless it is already there),
+    check its checksum and read it back as the agent will see it (``;``-separated)."""
+    import hashlib
+
+    src = EXTERNAL_SRC / BANK_FILE
+    digest = hashlib.sha256(src.read_bytes()).hexdigest()
+    if digest != BANK_SHA256:
+        raise PlantedPatternError(f"{src} changed (sha256 {digest}); see external/LICENSE.md")
+    dst = data_dir / "external" / BANK_FILE
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if not dst.exists() or not dst.samefile(src):
+        shutil.copyfile(src, dst)
+    return pd.read_csv(dst, sep=";")
+
+
+def _bands(values: pd.Series, bands: list[tuple[int, int, str]]) -> pd.Series:
+    out = pd.Series(pd.NA, index=values.index, dtype="object")
+    for lo, hi, label in bands:
+        out[(values >= lo) & (values <= hi)] = label
+    return out
+
+
+def _rate_table(df: pd.DataFrame, key: str, name: str, order: list[str]) -> pd.DataFrame:
+    g = df.groupby(key).agg(clients=("sub", "size"), rate=("sub", "mean"))
+    g = g.reindex(order).reset_index().rename(columns={key: name})
+    g["subscription_rate_pct"] = (100 * g.pop("rate")).round(2)
+    return g
+
+
+def build_external_tasks(bank: pd.DataFrame) -> list[TaskSpec]:
+    b = bank.copy()
+    b["sub"] = b["y"].eq("yes")
+    n, subs = len(b), int(b["sub"].sum())
+    overall = 100 * subs / n
+    t: list[TaskSpec] = []
+    rate_def = (
+        "The subscription rate is the percentage of clients with y = 'yes' (subscribed to the "
+        "term deposit), on a 0-100 scale."
+    )
+
+    # ---- L1
+    t.append(
+        TaskSpec(
+            "ext_bank_subscription_rate",
+            "L1",
+            BANK,
+            "In the bank marketing data (one row per client contacted in a term-deposit phone "
+            "campaign), what percentage of clients subscribed to the term deposit (y = 'yes')? "
+            "Report it on a 0-100 scale.",
+            [*EXTERNAL_TAGS, "ratio"],
+            value(overall, tolerance=0.005),
+        )
+    )
+    marital = b.groupby("marital").size().rename("clients").reset_index()
+    t.append(
+        TaskSpec(
+            "ext_bank_clients_by_marital",
+            "L1",
+            BANK,
+            "How many clients are there in each marital status in the bank marketing data?",
+            [*EXTERNAL_TAGS, "count", "group-by"],
+            rows(marital, tolerance=0.0),
+        )
+    )
+    prev = int((b["pdays"] != -1).sum())
+    _ensure(prev == int((b["previous"] > 0).sum()), "pdays / previous disagree")
+    t.append(
+        TaskSpec(
+            "ext_bank_previously_contacted",
+            "L1",
+            BANK,
+            "How many clients had been contacted in a previous campaign? pdays is -1 for clients "
+            "who were not previously contacted.",
+            [*EXTERNAL_TAGS, "count", "filter"],
+            value(prev, tolerance=0.0),
+        )
+    )
+    housing_bal = b.loc[b["housing"] == "yes", "balance"].mean()
+    t.append(
+        TaskSpec(
+            "ext_bank_avg_balance_housing_loan",
+            "L1",
+            BANK,
+            "What is the average yearly balance (balance, in euros) of clients who have a housing "
+            "loan (housing = 'yes')?",
+            [*EXTERNAL_TAGS, "aggregate", "filter"],
+            value(housing_bal, tolerance=0.005),
+        )
+    )
+
+    # ---- L2
+    jobs = b.groupby("job").agg(clients=("sub", "size"), rate=("sub", "mean"))
+    eligible = jobs[jobs["clients"] >= MIN_JOB_CLIENTS].sort_values("rate", ascending=False)
+    _ensure(eligible["rate"].iloc[2] > eligible["rate"].iloc[3], "job top-3 tie")
+    _ensure(  # the size threshold changes the answer (it drops a small high-rate job)
+        list(jobs["rate"].nlargest(3).index) != list(eligible.index[:3]),
+        "job threshold no longer matters",
+    )
+    top3 = eligible.head(3).reset_index()[["job", "rate"]]
+    top3["subscription_rate_pct"] = (100 * top3.pop("rate")).round(2)
+    t.append(
+        TaskSpec(
+            "ext_bank_top_jobs_by_rate",
+            "L2",
+            BANK,
+            f"Among job categories with at least {MIN_JOB_CLIENTS} clients, which three have the "
+            f"highest subscription rate? Give each job and its rate, highest first. {rate_def}",
+            [*EXTERNAL_TAGS, "group-by", "ratio", "top-n", "filter"],
+            rows(top3, tolerance=0.005, order_matters=True),
+        )
+    )
+    t.append(
+        TaskSpec(
+            "ext_bank_rate_by_prev_outcome",
+            "L2",
+            BANK,
+            "For each outcome of the previous marketing campaign (poutcome), how many clients are "
+            f"there and what is their subscription rate? {rate_def}",
+            [*EXTERNAL_TAGS, "group-by", "ratio"],
+            rows(
+                _rate_table(b, "poutcome", "poutcome", ["failure", "other", "success", "unknown"]),
+                tolerance=0.005,
+            ),
+        )
+    )
+    b["age_band"] = _bands(b["age"], AGE_BANDS)
+    t.append(
+        TaskSpec(
+            "ext_bank_rate_by_age_band",
+            "L2",
+            BANK,
+            "Group clients into age bands labelled exactly 'under 30', '30-39', '40-49', '50-59' "
+            "and '60 and over' (age in whole years). For each band, how many clients are there and "
+            f"what is their subscription rate? {rate_def}",
+            [*EXTERNAL_TAGS, "group-by", "ratio", "derived-metric"],
+            rows(
+                _rate_table(b, "age_band", "age_band", [x[2] for x in AGE_BANDS]), tolerance=0.005
+            ),
+        )
+    )
+    b["contacts"] = _bands(b["campaign"], CONTACT_BUCKETS)
+    by_contacts = _rate_table(b, "contacts", "contacts", [x[2] for x in CONTACT_BUCKETS])
+    t.append(
+        TaskSpec(
+            "ext_bank_rate_by_contacts",
+            "L2",
+            BANK,
+            "campaign is the number of times a client was contacted during this campaign. Group "
+            "clients by it into groups labelled exactly '1', '2', '3' and '4 or more'. For each "
+            f"group, how many clients are there and what is their subscription rate? {rate_def}",
+            [*EXTERNAL_TAGS, "group-by", "ratio", "derived-metric"],
+            rows(by_contacts, tolerance=0.005),
+        )
+    )
+
+    # ---- L3 (rubric numbers computed here; the guards keep the wording true)
+    def pct(x: float) -> str:
+        return f"{100 * x:.1f}%"
+
+    po = b.groupby("poutcome")["sub"].mean()
+    age = b.groupby("age_band")["sub"].mean()
+    mid_age = b[b["age"].between(30, 59)]["sub"].mean()
+    cont = b.groupby("contacts")["sub"].mean()
+    _ensure(po["success"] > 4 * po["unknown"], "previous success effect")
+    _ensure(jobs["rate"].idxmin() == "blue-collar", "lowest job")
+    _ensure(set(jobs["rate"].nlargest(2).index) == {"retired", "student"}, "highest jobs")
+    _ensure(age["60 and over"] > 2.5 * mid_age, "age 60+ effect")
+    _ensure(cont["1"] > cont["2"] > cont["3"] > cont["4 or more"], "contacts monotone")
+    prev_point = (
+        "Notes that clients whose previous campaign succeeded subscribe far more often (about "
+        f"{pct(po['success'])}) than those with no previous outcome recorded (about "
+        f"{pct(po['unknown'])})."
+    )
+    t.append(
+        TaskSpec(
+            "ext_bank_subscription_drivers",
+            "L3",
+            BANK,
+            "Which client and campaign factors are associated with subscribing to the term deposit "
+            "in this bank marketing campaign, and which clients should the bank prioritise next "
+            "time?",
+            [*EXTERNAL_TAGS, "open-ended", "root-cause"],
+            {
+                "rubric": [
+                    f"States the overall subscription rate, about {overall:.1f}% ({subs:,} of "
+                    f"{n:,} clients).",
+                    prev_point,
+                    f"Identifies retired clients and students as the job groups with the highest "
+                    f"rates (about {pct(jobs['rate']['retired'])} and "
+                    f"{pct(jobs['rate']['student'])}) and blue-collar as the lowest (about "
+                    f"{pct(jobs['rate']['blue-collar'])}).",
+                    f"Notes that clients aged 60 and over subscribe much more often (about "
+                    f"{pct(age['60 and over'])}) than clients aged 30-59 (about {pct(mid_age)}).",
+                    f"Notes that the rate falls as the number of contacts in this campaign rises "
+                    f"(about {pct(cont['1'])} after one contact vs {pct(cont['4 or more'])} after "
+                    "four or more).",
+                    "Recommends prioritising concrete segments that follow from these findings.",
+                ],
+                "pass_threshold": 0.67,
+            },
+        )
+    )
+    house = b.groupby("housing")["sub"].mean()
+    loan = b.groupby("loan")["sub"].mean()
+    q = b["balance"].quantile([0.25, 0.75])
+    low, high = b[b["balance"] <= q[0.25]], b[b["balance"] > q[0.75]]
+    no_loans = b[(b["housing"] == "no") & (b["loan"] == "no")]
+    _ensure(house["no"] > 1.5 * house["yes"], "housing effect")
+    _ensure(loan["no"] > 1.5 * loan["yes"], "personal loan effect")
+    _ensure(high["sub"].mean() > 1.5 * low["sub"].mean(), "balance effect")
+    hi_rate, lo_rate = pct(high["sub"].mean()), pct(low["sub"].mean())
+    balance_point = (
+        f"Notes that the rate rises with balance: about {hi_rate} in the top quarter of "
+        f"balances (above about {q[0.75]:,.0f} euros) vs about {lo_rate} in the bottom quarter "
+        f"(about {q[0.25]:,.0f} euros or less)."
+    )
+    t.append(
+        TaskSpec(
+            "ext_bank_loans_and_balance",
+            "L3",
+            BANK,
+            "How do clients' existing loans and account balance relate to whether they subscribe "
+            "to the term deposit, and which segment is the strongest prospect?",
+            [*EXTERNAL_TAGS, "open-ended", "root-cause"],
+            {
+                "rubric": [
+                    f"Notes that clients without a housing loan subscribe more often (about "
+                    f"{pct(house['no'])}) than clients with one (about {pct(house['yes'])}).",
+                    f"Notes that clients with a personal loan subscribe less often (about "
+                    f"{pct(loan['yes'])}) than clients without one (about {pct(loan['no'])}).",
+                    balance_point,
+                    f"Identifies clients with neither a housing nor a personal loan as a strong "
+                    f"segment (about {pct(no_loans['sub'].mean())} of {len(no_loans):,} clients "
+                    "subscribe).",
+                    "Recommends a prospect segment that combines these factors.",
+                ],
+                "pass_threshold": 0.67,
+            },
+        )
+    )
+    return t
+
+
+# --------------------------------------------------------------------------------------------
 # Main
 # --------------------------------------------------------------------------------------------
 
@@ -2880,7 +3146,8 @@ def generate(out: Path) -> None:
     data_dir = out / "data"
     if data_dir.exists():
         for stale in data_dir.rglob("*.csv"):
-            stale.unlink()
+            if "external" not in stale.relative_to(data_dir).parts:  # vendored, not generated
+                stale.unlink()
 
     def write(layout: dict[str, dict[str, pd.DataFrame]]) -> None:
         for domain, dfs in layout.items():
@@ -2895,12 +3162,13 @@ def generate(out: Path) -> None:
     write(make_extensions(frames))
     frames["vendor_payments"] = frames.pop(VENDOR_FILE)
     tasks = build_tasks(frames)
+    external = build_external_tasks(load_external(data_dir))
     tasks_dir = out / "tasks"
     if tasks_dir.exists():
         shutil.rmtree(tasks_dir)
     counts: dict[str, int] = {}
-    for task in tasks:
-        d = tasks_dir / task.difficulty
+    for task in [*tasks, *external]:
+        d = tasks_dir / ("external" if "external" in task.tags else "") / task.difficulty
         d.mkdir(parents=True, exist_ok=True)
         doc = {
             "id": task.id,
@@ -2912,8 +3180,12 @@ def generate(out: Path) -> None:
         }
         with open(d / f"{task.id}.yaml", "w") as f:
             yaml.safe_dump(doc, f, sort_keys=False, allow_unicode=True, width=100)
-        counts[task.difficulty] = counts.get(task.difficulty, 0) + 1
-    print(f"wrote {len(tasks)} tasks to {tasks_dir}: {counts}")
+        if "external" not in task.tags:
+            counts[task.difficulty] = counts.get(task.difficulty, 0) + 1
+    print(
+        f"wrote {len(tasks)} tasks to {tasks_dir}: {counts}, plus {len(external)} external "
+        "tasks (opt-in tag `external`) in tasks/external/"
+    )
 
 
 def main() -> None:

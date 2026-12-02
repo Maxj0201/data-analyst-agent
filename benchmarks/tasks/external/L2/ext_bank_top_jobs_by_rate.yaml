@@ -1,0 +1,23 @@
+id: ext_bank_top_jobs_by_rate
+difficulty: L2
+dataset: data/external/bank_marketing.csv
+question: Among job categories with at least 100 clients, which three have the highest subscription rate?
+  Give each job and its rate, highest first. The subscription rate is the percentage of clients with y
+  = 'yes' (subscribed to the term deposit), on a 0-100 scale.
+expected:
+  expected_rows:
+  - job: retired
+    subscription_rate_pct: 23.48
+  - job: management
+    subscription_rate_pct: 13.52
+  - job: housemaid
+    subscription_rate_pct: 12.5
+  tolerance: 0.005
+  order_matters: true
+tags:
+- external
+- banking
+- group-by
+- ratio
+- top-n
+- filter

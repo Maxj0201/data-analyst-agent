@@ -1,0 +1,19 @@
+id: ext_bank_clients_by_marital
+difficulty: L1
+dataset: data/external/bank_marketing.csv
+question: How many clients are there in each marital status in the bank marketing data?
+expected:
+  expected_rows:
+  - marital: divorced
+    clients: 528
+  - marital: married
+    clients: 2797
+  - marital: single
+    clients: 1196
+  tolerance: 0.0
+  order_matters: false
+tags:
+- external
+- banking
+- count
+- group-by

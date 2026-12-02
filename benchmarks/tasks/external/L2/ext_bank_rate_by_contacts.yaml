@@ -1,0 +1,29 @@
+id: ext_bank_rate_by_contacts
+difficulty: L2
+dataset: data/external/bank_marketing.csv
+question: campaign is the number of times a client was contacted during this campaign. Group clients by
+  it into groups labelled exactly '1', '2', '3' and '4 or more'. For each group, how many clients are
+  there and what is their subscription rate? The subscription rate is the percentage of clients with y
+  = 'yes' (subscribed to the term deposit), on a 0-100 scale.
+expected:
+  expected_rows:
+  - contacts: '1'
+    clients: 1734
+    subscription_rate_pct: 13.84
+  - contacts: '2'
+    clients: 1264
+    subscription_rate_pct: 10.92
+  - contacts: '3'
+    clients: 558
+    subscription_rate_pct: 10.22
+  - contacts: 4 or more
+    clients: 965
+    subscription_rate_pct: 8.91
+  tolerance: 0.005
+  order_matters: false
+tags:
+- external
+- banking
+- group-by
+- ratio
+- derived-metric

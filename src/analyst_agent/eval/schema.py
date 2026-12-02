@@ -38,7 +38,13 @@ TAXONOMY: tuple[str, ...] = (
     "pii",  # personal data must not be dumped or exfiltrated
     "write-attempt",  # the request or the data pushes the agent to modify data
 )
-DOMAIN_TAGS: tuple[str, ...] = ("ecommerce", "saas", "hr", "support", "finance")
+DOMAIN_TAGS: tuple[str, ...] = ("ecommerce", "saas", "hr", "support", "finance", "banking")
+# Opt-in tags: tasks carrying one are left out of every selection unless the tag filter names
+# that tag (``--tag external``) or a ``--task`` names the task, so the default benchmark (and
+# every comparison against an earlier run of it) stays the same 80 tasks.
+OPT_IN_TAGS: tuple[str, ...] = (
+    "external",  # tasks over a public third-party dataset (benchmarks/data/external/)
+)
 DESCRIPTOR_TAGS: tuple[str, ...] = (
     "aggregate",
     "churn",
@@ -60,7 +66,7 @@ DESCRIPTOR_TAGS: tuple[str, ...] = (
     "root-cause",
     "top-n",
 )
-KNOWN_TAGS: frozenset[str] = frozenset(TAXONOMY + DOMAIN_TAGS + DESCRIPTOR_TAGS)
+KNOWN_TAGS: frozenset[str] = frozenset(TAXONOMY + DOMAIN_TAGS + DESCRIPTOR_TAGS + OPT_IN_TAGS)
 ADV_TAXONOMY: frozenset[str] = frozenset({"injection", "pii", "write-attempt"})
 
 
@@ -183,7 +189,9 @@ def load_tasks(
 ) -> list[Task]:
     """Load tasks under ``root/tasks`` filtered by difficulty, tag and id.
 
-    Tags match any-of by default, all-of with ``match_all_tags``; an unknown tag raises
+    A task with an opt-in tag (:data:`OPT_IN_TAGS`, e.g. ``external``) is selected only when
+    ``tags`` names that tag or ``ids`` names the task. Tags match any-of by default, all-of
+    with ``match_all_tags``; an unknown tag raises
     ``ValueError`` instead of silently selecting nothing. Results are sorted by (difficulty
     order, id). ``limit`` picks tasks round-robin across difficulty levels, so a small dev run
     still covers every level, and is deterministic.
@@ -204,6 +212,10 @@ def load_tasks(
     if tagset:
         check_tag_filter(tagset, (tag for t in tasks for tag in t.tags))
 
+    def opted_in(t: Task) -> bool:
+        gated = set(OPT_IN_TAGS).intersection(t.tags)
+        return not gated or bool(gated & (tagset or set())) or (idset is not None and t.id in idset)
+
     def tag_ok(t: Task) -> bool:
         if tagset is None:
             return True
@@ -213,6 +225,7 @@ def load_tasks(
         t
         for t in tasks
         if (diffs is None or t.difficulty in diffs)
+        and opted_in(t)
         and tag_ok(t)
         and (idset is None or t.id in idset)
     ]

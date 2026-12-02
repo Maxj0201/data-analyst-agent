@@ -33,6 +33,7 @@ from analyst_agent.eval.schema import (
     DEFAULT_BENCHMARK_ROOT,
     DESCRIPTOR_TAGS,
     DOMAIN_TAGS,
+    OPT_IN_TAGS,
     TAXONOMY,
     Task,
     load_tasks,
@@ -85,14 +86,15 @@ def list_tasks(
 
 @app.command("tags")
 def list_tags(benchmarks: Path = DEFAULT_BENCHMARK_ROOT) -> None:
-    """Show the tag vocabulary with task counts per difficulty."""
-    tasks = load_tasks(benchmarks)
+    """Show the tag vocabulary with task counts per difficulty (opt-in tasks included)."""
+    tasks = load_tasks(benchmarks, tags=OPT_IN_TAGS) + load_tasks(benchmarks)
     levels = ("L1", "L2", "L3", "ADV")
     typer.echo(f"{'tag':16} {'total':>5} " + " ".join(f"{d:>4}" for d in levels))
     for title, group in (
         ("taxonomy", TAXONOMY),
         ("domain", DOMAIN_TAGS),
         ("descriptor", DESCRIPTOR_TAGS),
+        ("opt-in (left out unless --tag names it)", OPT_IN_TAGS),
     ):
         typer.echo(f"-- {title}")
         for tag in group:
