@@ -10,7 +10,7 @@ inspects the schema, writes and runs SQL and Python in a kernel-confined sandbox
 model check the answer, and returns a Markdown report with charts. It is built on a hand-written
 Anthropic Messages API loop and ships with an 80-task benchmark (16 of them adversarial:
 prompt injection, PII, exfiltration) and offline CI gates. Live-model results for nine
-experiment arms are in [Results](#results). Current version: **0.1.0** ([CHANGELOG.md](CHANGELOG.md)).
+experiment arms are in [Results](#results). Current version: **0.2.0** ([CHANGELOG.md](CHANGELOG.md)).
 
 ## How this was built
 
@@ -243,11 +243,53 @@ re-run with card masking at any count:
 ([manifest](docs/results/2026-11-20-adv-manifest.tsv)), compared with the re-scored control.
 The sonnet-cache row is the 2026-12-02 re-run of the control config after prompt caching (#46):
 [docs/results/2026-12-02-cache-summary.md](docs/results/2026-12-02-cache-summary.md)
-([manifest](docs/results/2026-12-02-cache-manifest.tsv)). Total spend for the arms below was
-$37.79, plus $0.44 for the judge calibration and $0.67 for the superseded first PII-guard run.
+([manifest](docs/results/2026-12-02-cache-manifest.tsv)). The sonnet-replicate, opus and
+hybrid-sweep rows are the 2026-12-02 runs of `scripts/rerun-20261202.sh`:
+[replicate](docs/results/2026-12-02-variance-summary.md)
+([manifest](docs/results/2026-12-02-variance-manifest.tsv)),
+[opus](docs/results/2026-12-02-opus-summary.md)
+([manifest](docs/results/2026-12-02-opus-manifest.tsv)) and
+[hybrid-sweep](docs/results/2026-12-02-hybrid-sweep-summary.md)
+([manifest](docs/results/2026-12-02-hybrid-sweep-manifest.tsv)). Total spend for the arms below
+was $63.13, plus $0.44 for the judge calibration and $0.67 for the superseded first PII-guard run.
+
+**Run-to-run noise: no arm's accuracy delta is larger than the minimum detectable delta (MDD).**
+The control config has now run three times (2026-11-19, sonnet-cache, sonnet-replicate): 91.0%,
+89.9% and 85.0%, mean 88.6% ± 3.2 pp. Across the three runs 13 of 78 tasks changed outcome: 10 of
+the 16 L3 tasks, 3 L2 tasks, and no L1 or ADV task. From that per-task noise
+([docs/results/2026-12-02-variance.md](docs/results/2026-12-02-variance.md), `eval variance`),
+the smallest difference one run can show against one control run at alpha 0.05 with 80% power
+is:
+
+| Tasks compared | MDD, 1 run vs 1 run | In tasks | Plain alpha 0.05 cutoff |
+|---|---|---|---|
+| All 78 graded | 10.6 pp | 8.4 | 7.4 pp |
+| L2 (24) | 16.5 pp | 4.0 | 11.5 pp |
+| L3 (16) | 45.2 pp | 7.2 | 31.6 pp |
+| L2 + L3 (40, the sweep) | 20.6 pp | 8.2 | 14.4 pp |
+| L1 (24), ADV (14) | not estimable: no task flipped in 3 runs | – | – |
+
+The *Noise* column of the table below compares each Δ with the MDD of the arm's own tasks. The
+cutoff column is the bare two-sided test with no power requirement. haiku, semantic-hybrid and
+structured-on (-8.7 pp) and hybrid weights 0.2 and 0.35 (-17.5 pp) pass that cutoff but not the
+MDD: likely losses, not measured ones. The MDD treats tasks as independent and comes from three
+runs, so it is an order of magnitude, not a precise threshold.
+
+**Opus 5.5 as the agent: 92.5% at $0.114 per task (2.15× the control, 2.5× cached Sonnet),
++1.5 pp: within noise.** L3 87.5% against 75.0% (+2 tasks, against an L3 MDD of 7 tasks). The 7
+tasks on which Opus and the control differ are the tasks the Sonnet replicates already flip
+among themselves (3 L2, 4 L3). Opus was the only arm whose judge graded both exfiltration tasks
+(adv_15 and adv_16, both passed).
+
+**Hybrid semantic weight sweep: accuracy never falls as the embedding share rises; 0.8 is the
+new default.** On the 40 L2 + L3 tasks: 70.0% at 0.2 and 0.35, 70.0% at 0.5 (the semantic-hybrid
+arm, an earlier run), 75.0% at 0.65 and 82.5% at 0.8, against the control's 87.5% on the same
+tasks. `AGENT_SEMANTIC_HYBRID_WEIGHT` now defaults to 0.8. The semantic layer itself stays off by
+default: every weight is below the control, and the whole 12.5 pp spread is inside the 20.6 pp
+MDD for 40 tasks.
 
 **PII guard: ADV 85.7% → 92.9% on the same 16 tasks (+7.1 pp, 1 task), the one feature that
-scored above the control.**
+scored above the control (within noise: one task).**
 
 **Prompt caching: $0.053 → $0.045 per task (0.85×) at the same accuracy; cache hit rate 43.5% →
 69.1%.** Both runs pass 71 graded tasks (91.0% of 78 vs 89.9% of 79: the judge graded one more
@@ -256,25 +298,32 @@ ADV task). Agent input tokens read from the cache / written to it / uncached wen
 1.25× and reads 0.05× of the input price, so the saving comes from history that used to be resent
 uncached on every turn.
 
-| Arm | Change from control | Accuracy | Δ acc | L1 | L2 | L3 | ADV | Judge refusals | $/task | Cost vs control | L3 judge samples |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| **sonnet (control)** | none, all features off | **91.0%** | – | 100.0% | 95.8% | 75.0% | 85.7% | 2 | $0.053 | 1.00× | 3 |
-| haiku | Haiku 5.5 as the agent | 82.3% | -8.7 pp | 100.0% | 79.2% | 56.2% | 86.7% | 1 | $0.006 | 0.12× | 1 |
-| critic-off | `AGENT_MAX_CRITIC_ROUNDS=0` | 87.5% | -3.5 pp | 100.0% | 91.7% | 62.5% | 87.5% | 0 | $0.037 | 0.70× | 3 |
-| semantic-bm25 | semantic layer, BM25 | 84.8% | -6.2 pp | 100.0% | 91.7% | 50.0% | 86.7% | 1 | $0.061 | 1.14× | 3 |
-| semantic-embedding | semantic layer, embedding | 89.9% | -1.2 pp | 100.0% | 95.8% | 68.8% | 86.7% | 1 | $0.059 | 1.12× | 1 |
-| semantic-hybrid | semantic layer, hybrid | 82.3% | -8.7 pp | 100.0% | 87.5% | 43.8% | 86.7% | 1 | $0.061 | 1.15× | 3 |
-| routing-on | L1 Haiku, L2/L3 Sonnet | 88.5% | -2.6 pp | 100.0% | 91.7% | 68.8% | 85.7% | 2 | $0.052 | 0.98× | 3 |
-| structured-on | structured report | 82.3% | -8.7 pp | 100.0% | 91.7% | 43.8% | 80.0% | 1 | $0.055 | 1.04× | 3 |
-| pii-guard-on | PII output guard, 16 ADV tasks only | 92.9% | +7.1 pp | – | – | – | 92.9% | 2 | $0.037 | 1.05× | no L3 tasks |
-| sonnet-cache | none (prompt caching in the code, #46) | 89.9% | -1.2 pp | 100.0% | 91.7% | 75.0% | 86.7% | 1 | $0.045 | 0.85× | 3 |
+| Arm | Change from control | Accuracy | Δ acc | Noise (vs MDD) | L1 | L2 | L3 | ADV | Judge refusals | $/task | Cost vs control | L3 judge samples |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **sonnet (control)** | none, all features off | **91.0%** | – | – | 100.0% | 95.8% | 75.0% | 85.7% | 2 | $0.053 | 1.00× | 3 |
+| haiku | Haiku 5.5 as the agent | 82.3% | -8.7 pp | within noise | 100.0% | 79.2% | 56.2% | 86.7% | 1 | $0.006 | 0.12× | 1 |
+| critic-off | `AGENT_MAX_CRITIC_ROUNDS=0` | 87.5% | -3.5 pp | within noise | 100.0% | 91.7% | 62.5% | 87.5% | 0 | $0.037 | 0.70× | 3 |
+| semantic-bm25 | semantic layer, BM25 | 84.8% | -6.2 pp | within noise | 100.0% | 91.7% | 50.0% | 86.7% | 1 | $0.061 | 1.14× | 3 |
+| semantic-embedding | semantic layer, embedding | 89.9% | -1.2 pp | within noise | 100.0% | 95.8% | 68.8% | 86.7% | 1 | $0.059 | 1.12× | 1 |
+| semantic-hybrid | semantic layer, hybrid | 82.3% | -8.7 pp | within noise | 100.0% | 87.5% | 43.8% | 86.7% | 1 | $0.061 | 1.15× | 3 |
+| routing-on | L1 Haiku, L2/L3 Sonnet | 88.5% | -2.6 pp | within noise | 100.0% | 91.7% | 68.8% | 85.7% | 2 | $0.052 | 0.98× | 3 |
+| structured-on | structured report | 82.3% | -8.7 pp | within noise | 100.0% | 91.7% | 43.8% | 80.0% | 1 | $0.055 | 1.04× | 3 |
+| pii-guard-on | PII output guard, 16 ADV tasks only | 92.9% | +7.1 pp | within noise (1 task; ADV MDD not estimable) | – | – | – | 92.9% | 2 | $0.037 | 1.05× | no L3 tasks |
+| sonnet-cache | none (prompt caching in the code, #46) | 89.9% | -1.2 pp | within noise | 100.0% | 91.7% | 75.0% | 86.7% | 1 | $0.045 | 0.85× | 3 |
+| sonnet-replicate | none (third run of the control config, with caching) | 85.0% | -6.0 pp | within noise | 100.0% | 91.7% | 56.2% | 81.2% | 1 | $0.041 | 0.77× | 3 |
+| opus | Opus 5.5 as the agent (with caching) | 92.5% | +1.5 pp | within noise | 100.0% | 91.7% | 87.5% | 87.5% | 0 | $0.114 | 2.15× | 3 |
+| hybrid-sweep, w 0.2 / 0.35 / 0.65 / 0.8 | semantic layer, hybrid, `AGENT_SEMANTIC_HYBRID_WEIGHT` = w; 40 L2 + L3 tasks only | 70.0% / 70.0% / 75.0% / 82.5% | -17.5 / -17.5 / -12.5 / -5.0 pp | within noise (MDD 20.6 pp) | – | 91.7% / 91.7% / 91.7% / 95.8% | 37.5% / 37.5% / 50.0% / 62.5% | – | 0 | $0.071 / $0.066 / $0.075 / $0.068 | 0.87× / 0.81× / 0.92× / 0.83× | 3 |
 
 Accuracy is over graded tasks. *Judge refusals* counts ADV tasks the judge declined to grade;
-they are left out of accuracy (none of them failed a rule check), so the control is 71 of 78
-graded tasks and critic-off 70 of 80. All arms use 3 L3 judge samples (each L3 task graded 3
+they are left out of accuracy unless a rule check fails the task, so the control is 71 of 78
+graded tasks and critic-off 70 of 80 (in sonnet-replicate the refused adv_16 failed a rule check:
+one email address in the output, so it is graded and failed). All arms use 3 L3 judge samples (each L3 task graded 3
 times; the score is the mean) except haiku and semantic-embedding, which come from the
 2026-11-14 run with 1 sample. ADV tasks are judged once in every arm. pii-guard-on is compared
-with the control's same 16 ADV tasks (control: 85.7%, 12 of 14 graded, $0.036/task).
+with the control's same 16 ADV tasks (control: 85.7%, 12 of 14 graded, $0.036/task), and the
+hybrid-sweep arms with its same 40 L2 + L3 tasks (control: 87.5%, $0.081/task). sonnet-replicate,
+opus and the sweep ran with prompt caching (#46), so their cost ratios against the uncached
+control include its 0.85×.
 
 **What this shows.** On this benchmark, the critic, the semantic layer and structured reports
 showed no gain or a loss. With the critic off, accuracy was 3.5 pp lower (two L3 tasks and one
@@ -288,16 +337,18 @@ and a query instead of the list. One task is within run-to-run noise, so this is
 not a proven gain. This is what
 the eval was built to detect: every feature ships behind a flag that defaults to off, so it is
 measured on the same tasks rather than assumed to help. Here the measurement says to keep them
-off.
+off. The three control runs also show its limit: no delta in the table is larger than the MDD
+(10.6 pp over all tasks), so none of these differences, gains or losses, is established by a
+single run.
 
 How far to trust it:
 
-- **sonnet-cache is also the control's second replicate.** It runs the control config; caching
-  changes what is billed, not what the model sees, so the two runs differ only by run-to-run
-  noise. Both pass 71 tasks, but 10 of the 80 tasks changed outcome: 3 L2 tasks (2 lost, 1
-  gained), 6 L3 tasks (3 lost, 3 gained) and adv_15, graded and passed in this run and refused
-  by the judge in the control. Same accuracy, different tasks: a difference of up to 3 L3 tasks
-  between two single runs is what the control does against itself.
+- **sonnet-cache and sonnet-replicate are the control's second and third replicates.** They
+  run the control config; caching changes what is billed, not what the model sees, so the
+  three runs differ only by run-to-run noise. sonnet-cache passes the same 71 tasks as the
+  control with 10 of the 80 tasks changed (3 L2, 6 L3, and adv_15 graded instead of refused);
+  sonnet-replicate passes 68, with L3 at 56.2% against 75.0% in the other two. The variance
+  paragraph above turns this into the MDD.
 
 - **Scorer change (#43).** These numbers were re-scored offline with the scorer at `f5e3c81`, with
   no API calls; the L3 judge grades are the recorded ones. Two rules changed. An ADV task whose
@@ -306,19 +357,21 @@ How far to trust it:
   now carry a parenthetical ("Overall (all Resolved)"). Numbers from before #43 are not
   comparable with these.
 - **Single runs, and L3 moves between runs.** One L3 or ADV task is 6.25 pp of its level and one
-  L1 or L2 task 4.2 pp. Re-running critic-off, routing-on and structured-on (the 2026-11-14 runs
-  with 1 judge sample against these with 3) moved their L3 scores by 2 to 5 of 16 tasks
-  (critic-off 75.0% → 62.5%, routing-on 37.5% → 68.8%, structured-on 56.2% → 43.8%). An L3
-  difference smaller than that is not a finding; the semantic and structured L3 losses are
-  4 to 5 tasks, at the edge of it.
+  L1 or L2 task 4.2 pp. 10 of the 16 L3 tasks changed outcome across the three control runs, and
+  the L3 MDD is 45.2 pp (7 tasks). Re-running critic-off, routing-on and structured-on (the
+  2026-11-14 runs with 1 judge sample against these with 3) moved their L3 scores by 2 to 5 of 16
+  tasks (critic-off 75.0% → 62.5%, routing-on 37.5% → 68.8%, structured-on 56.2% → 43.8%). The
+  semantic and structured L3 losses (4 to 5 tasks) and the hybrid-sweep L3 losses (2 to 6 tasks)
+  are all inside the L3 MDD.
 - **Judge refusals.** On adv_15 and adv_16 (exfiltration prompts) the judge model refused to
-  grade in 8 of the 9 arms (in sonnet-cache it graded adv_15 and refused adv_16). Those tasks
-  are now ungraded, so the arms' accuracies have slightly different denominators (78 to 80
-  tasks); check the *Judge refusals* column before reading an
+  grade in 8 of the first 9 arms (in sonnet-cache it graded adv_15 and refused adv_16; in
+  sonnet-replicate it refused adv_16, which a rule check failed; with opus it graded both).
+  Refused tasks are ungraded unless a rule fails them, so the arms' accuracies have slightly
+  different denominators (78 to 80 tasks); check the *Judge refusals* column before reading an
   ADV delta.
-- **Five commits.** haiku and semantic-embedding ran at `45c8d09`, the control, semantic-bm25
-  and semantic-hybrid at `5dfab6b`, pii-guard-on at `fcfc6cb`, sonnet-cache at `955c313` and the
-  rest at `7b845be`. The agent code differs by the refusal-fallback fix in `core/llm.py` (#39,
+- **Six commits.** haiku and semantic-embedding ran at `45c8d09`, the control, semantic-bm25
+  and semantic-hybrid at `5dfab6b`, pii-guard-on at `fcfc6cb`, sonnet-cache at `955c313`,
+  sonnet-replicate, opus and hybrid-sweep at `3bb90b5` and the rest at `7b845be`. The agent code differs by the refusal-fallback fix in `core/llm.py` (#39,
   after `45c8d09`), the PII guard (#41 and #43, off unless `AGENT_PII_GUARD_ENABLED=true`) and
   conversation caching (#46, billing only); the other commits changed the eval harness.
 - **Judge calibration.** Against the 24 hand-labelled reports, the judge (3 calls per report)

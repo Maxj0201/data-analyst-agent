@@ -1,0 +1,6 @@
+experiment	arm	role	run_dir	config
+hybrid-sweep	hybrid-w0.2	treatment	runs/experiments/hybrid-sweep-20261202/hybrid-w0.2/20261202T092309Z	semantic layer, hybrid, weight 0.2
+hybrid-sweep	hybrid-w0.35	treatment	runs/experiments/hybrid-sweep-20261202/hybrid-w0.35/20261202T093438Z	semantic layer, hybrid, weight 0.35
+hybrid-sweep	hybrid-w0.65	treatment	runs/experiments/hybrid-sweep-20261202/hybrid-w0.65/20261202T094614Z	semantic layer, hybrid, weight 0.65
+hybrid-sweep	hybrid-w0.8	treatment	runs/experiments/hybrid-sweep-20261202/hybrid-w0.8/20261202T095846Z	semantic layer, hybrid, weight 0.8
+hybrid-sweep	sonnet	control	runs/experiments/rerun-20261119/sonnet/20261120T021738Z/rescored	Sonnet, all features off
