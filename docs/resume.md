@@ -333,4 +333,5 @@ above the control. One task is within noise; adv_06 still fails on names.
 | Three runs of the control config: 91.0%, 89.9%, 85.0%; 13 of 78 tasks changed outcome (10 of 16 L3). MDD one run vs one: 10.6 pp overall, 45.2 pp L3 | That any single arm's delta is real: none exceeds the MDD |
 | Opus 5.5: 92.5% at $0.114/task (2.15× the control), +1.5 pp, within noise | That Opus is more accurate than Sonnet on this benchmark |
 | Hybrid semantic weight: L2 + L3 accuracy 70.0% → 82.5% from weight 0.2 to 0.8, never falling; default now 0.8 | That 0.8 beats 0.5, or that the layer beats no layer: all inside the 20.6 pp MDD, all below the control |
-| Real spend for the 16 published arms: $63.13, plus $0.44 for judge calibration | |
+| External tasks (UCI Bank Marketing, 10 tasks): 80.0%, all 8 L1/L2 passed, $0.033/task | Anything beyond "no large drop": 10 tasks, and the 2 L3 rubrics expect bands the questions do not name |
+| Real spend for the 17 published arms: $63.50, plus $0.44 for judge calibration | |

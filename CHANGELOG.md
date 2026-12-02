@@ -4,6 +4,12 @@ All notable changes to this project. Versions follow [SemVer](https://semver.org
 
 ## [Unreleased]
 
+### Added
+- README *Results*: a generalisation row for the 10 `external` tasks (UCI Bank Marketing, the
+  control config, 2026-12-03): 80.0% (8/10), $0.033 per task; L1 and L2 8/8, L3 0/2. The L3
+  rubrics expect bands the questions do not name. Summary and manifest in
+  `docs/results/2026-12-03-external-*`.
+
 ## [0.2.0] - 2026-12-02
 
 Measurement release: prompt caching, a noise floor for every result, an Opus baseline, the hybrid
