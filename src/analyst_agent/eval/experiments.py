@@ -254,8 +254,8 @@ HAIKU = "claude-haiku-5-5"
 SONNET = "claude-sonnet-5-5"
 OPUS = "claude-opus-5-5"
 JUDGE = SONNET
-# AGENT_SEMANTIC_HYBRID_WEIGHT values of the hybrid-sweep experiment (0.5, the default, is the
-# semantic-hybrid arm of the semantic experiment).
+# AGENT_SEMANTIC_HYBRID_WEIGHT values of the hybrid-sweep experiment (0.5, the default until the
+# sweep and pinned in BASE_ENV, is the semantic-hybrid arm of the semantic experiment).
 HYBRID_WEIGHTS = ("0.2", "0.35", "0.65", "0.8")
 
 # Every arm pins every feature flag so a local .env cannot leak into a comparison.
@@ -513,7 +513,7 @@ class ArmStats:
         else:
             # Judge refusals have their own column; other ungraded tasks are a note.
             refused_ungraded = sum(
-                judge_refused(r) and (r.get("score_details") or {}).get("skipped")
+                judge_refused(r) and bool((r.get("score_details") or {}).get("skipped"))
                 for r in self.results
             )
             other = s["skipped"] - s["over_budget"] - refused_ungraded

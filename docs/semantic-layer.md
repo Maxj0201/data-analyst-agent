@@ -132,7 +132,8 @@ These have not been measured in this environment. The `embeddings` extra needs t
 
 PyPI itself is reachable, but its Linux torch wheel is the CUDA build, and it is no use without
 the model. `semantic eval` therefore reports `embedding` and `hybrid` as *skipped*.
-`AGENT_SEMANTIC_HYBRID_WEIGHT` stays at its default, 0.5, until the sweep below has run.
+`AGENT_SEMANTIC_HYBRID_WEIGHT` was 0.5 until the end-to-end sweep of 2026-12-02 (below), which
+moved the default to 0.8.
 
 Run this on a machine that can reach the PyTorch index and Hugging Face:
 
@@ -155,8 +156,27 @@ for w in 0.2 0.3 0.4 0.5 0.6 0.7 0.8; do echo "== hybrid weight $w"; uv run --no
 `--no-sync` matters: a plain `uv run` re-syncs the environment to the lock file, which would
 replace the CPU torch with the CUDA build or remove the extra.
 
-How to choose the weight: highest benchmark top-1, then benchmark MRR, then paraphrase MRR. If
-the winner is not 0.5, change the default of `semantic_hybrid_weight` in
+**End-to-end sweep (2026-12-02).** The agent with the hybrid layer on, on the 40 L2 + L3 tasks
+(Sonnet, 3 L3 judge samples, one run per weight;
+[summary](results/2026-12-02-hybrid-sweep-summary.md)):
+
+| Weight | L2 + L3 accuracy | L2 | L3 |
+|---|---|---|---|
+| 0.2 | 70.0% | 91.7% | 37.5% |
+| 0.35 | 70.0% | 91.7% | 37.5% |
+| 0.5 (semantic-hybrid, 2026-11-19) | 70.0% | 87.5% | 43.8% |
+| 0.65 | 75.0% | 91.7% | 50.0% |
+| 0.8 | 82.5% | 95.8% | 62.5% |
+| control, layer off | 87.5% | 95.8% | 75.0% |
+
+Accuracy never falls as the weight rises, so the default is now 0.8. Every weight is still below
+the control, and the whole spread (12.5 pp, 5 tasks) is inside the 20.6 pp minimum detectable
+delta for 40 tasks ([variance](results/2026-12-02-variance.md)): read it as a direction. The
+layer stays off by default.
+
+The retrieval-only sweep below (no agent, no API calls) has not been run.
+How to choose the weight there: highest benchmark top-1, then benchmark MRR, then paraphrase MRR. If
+the winner is not 0.8, change the default of `semantic_hybrid_weight` in
 `src/analyst_agent/core/config.py`, its row in `docs/configuration.md` and its line in
 `.env.example` (`tests/test_config.py` checks that the three agree). Then fill in this table:
 

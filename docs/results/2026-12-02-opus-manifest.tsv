@@ -1,0 +1,3 @@
+experiment	arm	role	run_dir	config
+opus	opus	treatment	runs/experiments/opus-20261202/opus/20261202T090515Z	Opus, all features off
+opus	sonnet	control	runs/experiments/rerun-20261119/sonnet/20261120T021738Z/rescored	Sonnet, all features off

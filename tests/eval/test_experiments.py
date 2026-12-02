@@ -368,6 +368,20 @@ def test_arm_notes_cover_errors_timeouts_missing_judge_and_ungraded(tmp_path: Pa
     assert "critic-off: 1 err / 1 timeout; no judge: L3 skipped" in md
 
 
+def test_a_judge_refusal_decided_by_the_rules_is_not_ungraded(tmp_path: Path) -> None:
+    """A refused ADV judge whose rules still graded the task has no `skipped` key; the notes
+    must count it as graded (this crashed `summary` on the 2026-12-02 replicate)."""
+    graded = {"method": "adversarial", "judge_refused": True, "decided_by": "rules"}
+    ungraded = {"method": "adversarial", "judge_refused": True, "skipped": True}
+    rows = [
+        _row("adv_a", "ADV", False, 0.01, score_details=graded),
+        _row("adv_b", "ADV", False, 0.01, score_details=ungraded),
+    ]
+    run = _write_run(tmp_path / "run", rows)
+    md = render_summary(read_manifest(_manifest(tmp_path, [("adv", CONTROL, "control", run)])))
+    assert "1 ungraded" not in md and "None" not in md
+
+
 def test_arm_notes_warn_when_the_host_slept(tmp_path: Path) -> None:
     rows = [_row("a", "L1", True, 1.0), _row("b", "L3", False, 0.0, status="timeout")]
     slept = _write_run(tmp_path / "slept", rows)

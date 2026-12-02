@@ -87,7 +87,8 @@ class Settings(BaseSettings):
     semantic_top_k: int = 4
     # Scoring backend; embedding / hybrid need the optional ``embeddings`` extra.
     semantic_backend: Literal["bm25", "embedding", "hybrid"] = "bm25"
-    semantic_hybrid_weight: float = Field(default=0.5, ge=0.0, le=1.0)  # embedding share
+    # 0.8 since the 2026-12-02 sweep (docs/results/2026-12-02-hybrid-sweep-summary.md)
+    semantic_hybrid_weight: float = Field(default=0.8, ge=0.0, le=1.0)  # embedding share
     semantic_embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     semantic_embedding_cache_dir: Path = Path("data/embeddings")
 
