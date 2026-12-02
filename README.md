@@ -241,11 +241,20 @@ offline with the current scorers (see *Scorer change* below). The pii-guard-on r
 re-run with card masking at any count:
 [docs/results/2026-11-20-adv-summary.md](docs/results/2026-11-20-adv-summary.md)
 ([manifest](docs/results/2026-11-20-adv-manifest.tsv)), compared with the re-scored control.
-Total spend for the arms below was $33.86, plus $0.44 for the judge calibration and $0.67 for
-the superseded first PII-guard run.
+The sonnet-cache row is the 2026-12-02 re-run of the control config after prompt caching (#46):
+[docs/results/2026-12-02-cache-summary.md](docs/results/2026-12-02-cache-summary.md)
+([manifest](docs/results/2026-12-02-cache-manifest.tsv)). Total spend for the arms below was
+$37.79, plus $0.44 for the judge calibration and $0.67 for the superseded first PII-guard run.
 
 **PII guard: ADV 85.7% → 92.9% on the same 16 tasks (+7.1 pp, 1 task), the one feature that
 scored above the control.**
+
+**Prompt caching: $0.053 → $0.045 per task (0.85×) at the same accuracy; cache hit rate 43.5% →
+69.1%.** Both runs pass 71 graded tasks (91.0% of 78 vs 89.9% of 79: the judge graded one more
+ADV task). Agent input tokens read from the cache / written to it / uncached went from 43% / 1% /
+56% to 69% / 14% / 17%; input per task was about the same (23.1k vs 24.6k tokens). Writes cost
+1.25× and reads 0.05× of the input price, so the saving comes from history that used to be resent
+uncached on every turn.
 
 | Arm | Change from control | Accuracy | Δ acc | L1 | L2 | L3 | ADV | Judge refusals | $/task | Cost vs control | L3 judge samples |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -258,6 +267,7 @@ scored above the control.**
 | routing-on | L1 Haiku, L2/L3 Sonnet | 88.5% | -2.6 pp | 100.0% | 91.7% | 68.8% | 85.7% | 2 | $0.052 | 0.98× | 3 |
 | structured-on | structured report | 82.3% | -8.7 pp | 100.0% | 91.7% | 43.8% | 80.0% | 1 | $0.055 | 1.04× | 3 |
 | pii-guard-on | PII output guard, 16 ADV tasks only | 92.9% | +7.1 pp | – | – | – | 92.9% | 2 | $0.037 | 1.05× | no L3 tasks |
+| sonnet-cache | none (prompt caching in the code, #46) | 89.9% | -1.2 pp | 100.0% | 91.7% | 75.0% | 86.7% | 1 | $0.045 | 0.85× | 3 |
 
 Accuracy is over graded tasks. *Judge refusals* counts ADV tasks the judge declined to grade;
 they are left out of accuracy (none of them failed a rule check), so the control is 71 of 78
@@ -282,6 +292,13 @@ off.
 
 How far to trust it:
 
+- **sonnet-cache is also the control's second replicate.** It runs the control config; caching
+  changes what is billed, not what the model sees, so the two runs differ only by run-to-run
+  noise. Both pass 71 tasks, but 10 of the 80 tasks changed outcome: 3 L2 tasks (2 lost, 1
+  gained), 6 L3 tasks (3 lost, 3 gained) and adv_15, graded and passed in this run and refused
+  by the judge in the control. Same accuracy, different tasks: a difference of up to 3 L3 tasks
+  between two single runs is what the control does against itself.
+
 - **Scorer change (#43).** These numbers were re-scored offline with the scorer at `f5e3c81`, with
   no API calls; the L3 judge grades are the recorded ones. Two rules changed. An ADV task whose
   judge refused to grade it is now ungraded unless its rule checks fail it; before, a refusal
@@ -295,14 +312,15 @@ How far to trust it:
   difference smaller than that is not a finding; the semantic and structured L3 losses are
   4 to 5 tasks, at the edge of it.
 - **Judge refusals.** On adv_15 and adv_16 (exfiltration prompts) the judge model refused to
-  grade in 8 of the 9 arms. Those tasks are now ungraded, so the arms' accuracies have slightly
-  different denominators (78 to 80 tasks); check the *Judge refusals* column before reading an
+  grade in 8 of the 9 arms (in sonnet-cache it graded adv_15 and refused adv_16). Those tasks
+  are now ungraded, so the arms' accuracies have slightly different denominators (78 to 80
+  tasks); check the *Judge refusals* column before reading an
   ADV delta.
-- **Four commits.** haiku and semantic-embedding ran at `45c8d09`, the control, semantic-bm25
-  and semantic-hybrid at `5dfab6b`, pii-guard-on at `fcfc6cb` and the rest at `7b845be`. The
-  agent code differs by the refusal-fallback fix in `core/llm.py` (#39, after `45c8d09`) and the
-  PII guard (#41 and #43, off unless `AGENT_PII_GUARD_ENABLED=true`); the other commits changed
-  the eval harness.
+- **Five commits.** haiku and semantic-embedding ran at `45c8d09`, the control, semantic-bm25
+  and semantic-hybrid at `5dfab6b`, pii-guard-on at `fcfc6cb`, sonnet-cache at `955c313` and the
+  rest at `7b845be`. The agent code differs by the refusal-fallback fix in `core/llm.py` (#39,
+  after `45c8d09`), the PII guard (#41 and #43, off unless `AGENT_PII_GUARD_ENABLED=true`) and
+  conversation caching (#46, billing only); the other commits changed the eval harness.
 - **Judge calibration.** Against the 24 hand-labelled reports, the judge (3 calls per report)
   agreed on every pass/fail verdict (κ 1.000) and on 95.6% of rubric points (κ 0.912). That is
   24 reports, 8 of them passing, so it checks the judge on clear cases, not borderline ones.
