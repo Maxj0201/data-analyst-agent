@@ -4,6 +4,15 @@ All notable changes to this project. Versions follow [SemVer](https://semver.org
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-02
+
+Measurement release: prompt caching, a noise floor for every result, an Opus baseline, the hybrid
+weight sweep and opt-in external tasks. Live results (README *Results*,
+[docs/results/](docs/results/)): three runs of the Sonnet control (91.0%, 89.9%, 85.0%) give a
+minimum detectable delta of 10.6 pp overall and 45.2 pp on L3 for one run against one run, and no
+arm's delta exceeds it. Opus 5.5 scores 92.5% (+1.5 pp, within noise) at 2.15× the control's cost.
+Prompt caching cuts the cost per task to 0.85×.
+
 ### Added
 - `eval variance RUN_DIR...`: run-to-run noise of one config from N runs. Per level it reports
   accuracy mean ± std, a per-task std (pass/fail variance pooled over tasks, so opposite flips
@@ -42,7 +51,17 @@ All notable changes to this project. Versions follow [SemVer](https://semver.org
   the PII-guard ADV arm, and the real judge's calibration (verdict κ 1.000, rubric points 95.6%,
   κ 0.912).
 
+- README *Results* (2026-12-02): a run-to-run noise paragraph and MDD table from
+  [docs/results/2026-12-02-variance.md](docs/results/2026-12-02-variance.md), a *Noise (vs MDD)*
+  column marking every arm's delta, and rows for sonnet-replicate, opus and the hybrid-weight
+  sweep. Their summaries and manifests are in `docs/results/2026-12-02-*`.
+
 ### Changed
+- `AGENT_SEMANTIC_HYBRID_WEIGHT` defaults to 0.8 (was 0.5). In the 2026-12-02 end-to-end sweep
+  on the 40 L2 + L3 tasks, accuracy went 70.0% (0.2, 0.35, and 0.5 from the earlier arm) → 75.0%
+  (0.65) → 82.5% (0.8), against 87.5% with the layer off. The spread is inside the 20.6 pp MDD for
+  those tasks; the semantic layer stays off by default. `run_experiments.sh` still pins 0.5 so the
+  published semantic-hybrid arm stays reproducible.
 - The preflight's per-experiment cost table prices each arm on its own tasks (the ADV-only and
   L2 + L3 arms were priced on all 80).
 - Prompt caching covers the agent's conversation, not only the tools and system prompt. Each
@@ -62,6 +81,12 @@ All notable changes to this project. Versions follow [SemVer](https://semver.org
 - The "Landlock unavailable" warning is logged once per process by the parent
   (`analyst_agent.sandbox.python_runner`, `WARNING`), not only written to the child's stderr.
 - `docs/kickoff/` moved to `docs/history/kickoff/` (historical).
+
+### Fixed
+- `experiments summary` crashed (`TypeError`) on an arm with an ADV judge refusal that a rule
+  check had graded: the refusal had no `skipped` key, and the ungraded count added `None`.
+  `run_experiments.sh` then marked the 2026-12-02 replicate arm failed although its 80 tasks had
+  finished.
 
 ### Removed
 - The committed `traces/` run outputs; `traces/`, `*.sqlite3` and images outside `docs/assets/`
@@ -260,4 +285,6 @@ below is offline, with a scripted LLM or a fake API. The README *Results* table 
 | Docker images (`api` / `frontend`) | build; 984 / 832 MB on disk, 222 / 191 MB compressed; sandbox probes pass inside |
 | `eval judge-calibrate --fake` | 100% agreement, κ 1.000 (oracle fake; this checks the plumbing) |
 
+[Unreleased]: https://github.com/maxj0201/data-analyst-agent/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/maxj0201/data-analyst-agent/releases/tag/v0.2.0
 [0.1.0]: https://github.com/maxj0201/data-analyst-agent/releases/tag/v0.1.0
