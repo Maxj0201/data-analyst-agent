@@ -7,7 +7,7 @@ below comes from the code or from [README.md](../README.md), [CHANGELOG.md](../C
 [eval-runbook.md](eval-runbook.md), and carries a pointer you can open.
 
 > **Live-model numbers come from one run per arm** (README *Results*, [the summary](results/2026-11-20-summary.md),
-> runs of 2026-11-14, 2026-11-19 and 2026-11-20). All arms use 3 L3 judge samples except haiku
+> runs of 2026-11-14, 2026-11-19, 2026-11-20 and 2026-12-02). All arms use 3 L3 judge samples except haiku
 > and semantic-embedding (1). One L3 or ADV task is 6.25 pp, so quote the
 > differences between arms as signals, not settled effects, and say the runs are single.
 
@@ -23,7 +23,7 @@ UI e2e checks.
 Each bullet is two lines. The numbers are in the table below the bullets.
 
 - Built an 80-task agent benchmark (seeded data, generator-computed ground truth, rubric-judged
-  tier, offline CI gate); the Sonnet baseline scores **91.0%** (L1 100%, L2 95.8%) at **$0.053**/task.
+  tier, CI gate); Sonnet scores **91.0%** at **$0.053**/task, **$0.045** (-15%) with prompt caching.
 - Confined LLM-written Python with seccomp-bpf and Landlock, closing the **2 escapes** a red-team
   review found and **8 gap classes** an escape fuzzer found; the fuzzer now blocks 500/500 snippets.
 - Ran **8 experiment arms** as flag A/Bs on the same tasks (model, critic, semantic layer, routing,
@@ -33,7 +33,8 @@ Each bullet is two lines. The numbers are in the table below the bullets.
 
 | Number | Source |
 |---|---|
-| 91.0%, L1 100%, L2 95.8%, $0.053/task | [the summary](results/2026-11-20-summary.md) Overview, row *baseline / sonnet* (the 2026-11-19 control, 3 L3 judge samples, re-scored with #43: 71 of 78 graded tasks) |
+| 91.0%, $0.053/task | [the summary](results/2026-11-20-summary.md) Overview, row *baseline / sonnet* (the 2026-11-19 control, 3 L3 judge samples, re-scored with #43: 71 of 78 graded tasks) |
+| $0.045 (-15%) with prompt caching | [the cache summary](results/2026-12-02-cache-summary.md), row *sonnet-cache*: 0.85× the control's $/task, cache hit 43.5% → 69.1%, the same 71 tasks passed (89.9% of 79 graded) |
 | 8 experiment arms | haiku, sonnet, critic-off, semantic-bm25 / -embedding / -hybrid, routing-on, structured-on: the full-benchmark rows of [the manifest](results/2026-11-20-manifest.tsv) (plus the 16-task pii-guard-on arm) |
 | 2 escapes, 8 gap classes | [review.md](review.md) H1/H2; CHANGELOG 0.1.0 *Sandbox*, "eight classes of gap, all now closed" |
 | no gain or a loss | README *Results*: critic-off -3.5 pp at 0.70× cost; semantic -1.2 / -6.2 / -8.7 pp; structured -8.7 pp |
@@ -316,4 +317,6 @@ above the control. One task is within noise; adv_06 still fails on names.
 | 2 High and 8 Medium (review) plus 4 Medium (review 2) findings fixed, each with a regression test | Embedding or hybrid retrieval quality outside the benchmark |
 | BM25 top-1 1.000 on 33 tuned cases, 0.600 on 10 held-out paraphrases | Anything about Cloud Run, or the embeddings image |
 | PII guard: ADV 85.7% → 92.9% on the same 16 tasks (+7.1 pp, 1 task) | |
-| Real spend for the 9 published arms: $33.86, plus $0.44 for judge calibration | |
+| Prompt caching: $0.053 → $0.045 per task (0.85×), cache hit rate 43.5% → 69.1%, same 71 tasks passed | That caching saves 15% on every workload: it depends on how many turns a task takes |
+| Re-running the control config: the same 71 tasks passed, but 10 of 80 tasks changed outcome (6 of them L3) | A noise figure from more than two runs (a third replicate is planned) |
+| Real spend for the 10 published arms: $37.79, plus $0.44 for judge calibration | |

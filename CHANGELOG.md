@@ -29,8 +29,9 @@ All notable changes to this project. Versions follow [SemVer](https://semver.org
 ### Changed
 - Prompt caching covers the agent's conversation, not only the tools and system prompt. Each
   agent turn now sets a second breakpoint on the newest block (`cache_history`), so a turn reads
-  the earlier turns from the cache instead of paying full price for them. Before, 59% of the
-  control's input tokens were uncached history (40.2% cache hit rate). The router's schema
+  the earlier turns from the cache instead of paying full price for them. Before, 56% of the
+  control's input tokens were uncached history (43.5% cache hit rate); measured on 2026-12-02,
+  69.1% and $0.045 per task against $0.053 (0.85×), at the same 71 passed tasks. The router's schema
   summary moved ahead of the question as a cached block. The eval report, the experiment summary
   and the per-model token table have a *Cache hit* column, and `run_experiments.sh --only cache`
   re-runs the control config to measure the change (`tests/test_prompt_caching.py`).

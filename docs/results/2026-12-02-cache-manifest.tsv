@@ -1,0 +1,3 @@
+experiment	arm	role	run_dir	config
+cache	sonnet-cache	treatment	runs/experiments/cache-20261202/sonnet-cache/20261202T075401Z	Sonnet, all features off, conversation cached
+cache	sonnet	control	runs/experiments/rerun-20261119/sonnet/20261120T021738Z/rescored	Sonnet, all features off

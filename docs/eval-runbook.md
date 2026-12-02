@@ -495,8 +495,14 @@ cache writes and cache reads). It excludes the judge and is the same ratio the C
 The column appears in every table. The cache table adds the read / written / uncached split and
 input tokens per task.
 
-The 2026-11-19 control, from before the change, read 40.2% of its input from the cache. It wrote
-0.6% to the cache, and the other 59.2% was uncached conversation history.
+The 2026-11-19 control, from before the change, read 43.5% of its input from the cache. It wrote
+0.8% to the cache, and the other 55.8% was uncached conversation history. The 2026-12-02
+`--only cache` run read 69.1%, wrote 14.1% and left 16.8% uncached, at $0.045 per task against
+$0.053 (0.85×): [docs/results/2026-12-02-cache-summary.md](results/2026-12-02-cache-summary.md).
+
+Count tokens over the run's results as `load_results` returns them. With `--batch`,
+`results.jsonl` holds a `pending_judge` row and then the judged row for every L3 and ADV task;
+summing the raw file counts those tasks twice (that is how an earlier note here got 40.2%).
 
 ## Running by hand
 
