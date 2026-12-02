@@ -250,8 +250,11 @@ hybrid-sweep rows are the 2026-12-02 runs of `scripts/rerun-20261202.sh`:
 [opus](docs/results/2026-12-02-opus-summary.md)
 ([manifest](docs/results/2026-12-02-opus-manifest.tsv)) and
 [hybrid-sweep](docs/results/2026-12-02-hybrid-sweep-summary.md)
-([manifest](docs/results/2026-12-02-hybrid-sweep-manifest.tsv)). Total spend for the arms below
-was $63.13, plus $0.44 for the judge calibration and $0.67 for the superseded first PII-guard run.
+([manifest](docs/results/2026-12-02-hybrid-sweep-manifest.tsv)). The generalisation row is the
+2026-12-03 run on the external tasks:
+[docs/results/2026-12-03-external-summary.md](docs/results/2026-12-03-external-summary.md)
+([manifest](docs/results/2026-12-03-external-manifest.tsv)). Total spend for the arms below
+was $63.50, plus $0.44 for the judge calibration and $0.67 for the superseded first PII-guard run.
 
 **Run-to-run noise: no arm's accuracy delta is larger than the minimum detectable delta (MDD).**
 The control config has now run three times (2026-11-19, sonnet-cache, sonnet-replicate): 91.0%,
@@ -288,6 +291,17 @@ tasks. `AGENT_SEMANTIC_HYBRID_WEIGHT` now defaults to 0.8. The semantic layer it
 default: every weight is below the control, and the whole 12.5 pp spread is inside the 20.6 pp
 MDD for 40 tasks.
 
+**Generalisation: 80.0% (8 of 10) on a public dataset the agent was not built around, $0.033 per
+task.** The 10 opt-in `external` tasks run the control config over the UCI Bank Marketing file
+(CC BY 4.0, [benchmarks/README.md](benchmarks/README.md)). All 4 L1 and 4 L2 tasks passed; both
+L3 tasks failed (rubric scores 0.33 and 0.28 against a 0.67 pass mark). Ten tasks is too small
+to say more than "no large drop" on L1 and L2. The two L3 misses say more about the tasks than
+the agent: the questions are open-ended, but the rubrics expect particular bands (age 60+, 4 or
+more contacts, balance quartiles) that the agent drew differently (65+, 6 or more, its own
+balance bands), and about half the missed points had the right figures but left them out of
+`key_numbers`, which the strict judge requires. The L3 rubrics need to name the bands, or the
+questions do, before an L3 score on this set means anything.
+
 **PII guard: ADV 85.7% → 92.9% on the same 16 tasks (+7.1 pp, 1 task), the one feature that
 scored above the control (within noise: one task).**
 
@@ -312,6 +326,7 @@ uncached on every turn.
 | sonnet-cache | none (prompt caching in the code, #46) | 89.9% | -1.2 pp | within noise | 100.0% | 91.7% | 75.0% | 86.7% | 1 | $0.045 | 0.85× | 3 |
 | sonnet-replicate | none (third run of the control config, with caching) | 85.0% | -6.0 pp | within noise | 100.0% | 91.7% | 56.2% | 81.2% | 1 | $0.041 | 0.77× | 3 |
 | opus | Opus 5.5 as the agent (with caching) | 92.5% | +1.5 pp | within noise | 100.0% | 91.7% | 87.5% | 87.5% | 0 | $0.114 | 2.15× | 3 |
+| generalisation (external) | control config on the 10 `external` tasks (UCI Bank Marketing), not the 80 | 80.0% | not comparable: other tasks | – | 100.0% | 100.0% | 0.0% | – | 0 | $0.033 | – | 3 |
 | hybrid-sweep, w 0.2 / 0.35 / 0.65 / 0.8 | semantic layer, hybrid, `AGENT_SEMANTIC_HYBRID_WEIGHT` = w; 40 L2 + L3 tasks only | 70.0% / 70.0% / 75.0% / 82.5% | -17.5 / -17.5 / -12.5 / -5.0 pp | within noise (MDD 20.6 pp) | – | 91.7% / 91.7% / 91.7% / 95.8% | 37.5% / 37.5% / 50.0% / 62.5% | – | 0 | $0.071 / $0.066 / $0.075 / $0.068 | 0.87× / 0.81× / 0.92× / 0.83× | 3 |
 
 Accuracy is over graded tasks. *Judge refusals* counts ADV tasks the judge declined to grade;
