@@ -1,0 +1,27 @@
+id: ext_bank_rate_by_prev_outcome
+difficulty: L2
+dataset: data/external/bank_marketing.csv
+question: For each outcome of the previous marketing campaign (poutcome), how many clients are there and
+  what is their subscription rate? The subscription rate is the percentage of clients with y = 'yes' (subscribed
+  to the term deposit), on a 0-100 scale.
+expected:
+  expected_rows:
+  - poutcome: failure
+    clients: 490
+    subscription_rate_pct: 12.86
+  - poutcome: other
+    clients: 197
+    subscription_rate_pct: 19.29
+  - poutcome: success
+    clients: 129
+    subscription_rate_pct: 64.34
+  - poutcome: unknown
+    clients: 3705
+    subscription_rate_pct: 9.1
+  tolerance: 0.005
+  order_matters: false
+tags:
+- external
+- banking
+- group-by
+- ratio

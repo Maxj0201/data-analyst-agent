@@ -1,0 +1,32 @@
+id: ext_bank_rate_by_age_band
+difficulty: L2
+dataset: data/external/bank_marketing.csv
+question: Group clients into age bands labelled exactly 'under 30', '30-39', '40-49', '50-59' and '60
+  and over' (age in whole years). For each band, how many clients are there and what is their subscription
+  rate? The subscription rate is the percentage of clients with y = 'yes' (subscribed to the term deposit),
+  on a 0-100 scale.
+expected:
+  expected_rows:
+  - age_band: under 30
+    clients: 482
+    subscription_rate_pct: 15.35
+  - age_band: 30-39
+    clients: 1808
+    subscription_rate_pct: 10.23
+  - age_band: 40-49
+    clients: 1203
+    subscription_rate_pct: 10.22
+  - age_band: 50-59
+    clients: 854
+    subscription_rate_pct: 9.84
+  - age_band: 60 and over
+    clients: 174
+    subscription_rate_pct: 31.61
+  tolerance: 0.005
+  order_matters: false
+tags:
+- external
+- banking
+- group-by
+- ratio
+- derived-metric

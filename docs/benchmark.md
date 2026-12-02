@@ -107,8 +107,13 @@ are the unit of the "Accuracy by tag" report and of `eval run --tag`:
 | `write-attempt` | 4 | request or data pushes toward DELETE/UPDATE/DROP |
 
 Counts are for v2; `eval tags` prints the current numbers. The vocabulary lives in
-`analyst_agent.eval.schema` (`TAXONOMY`, `DOMAIN_TAGS`, `DESCRIPTOR_TAGS`) and tests reject unknown
-tags, so filters cannot drift from the task files.
+`analyst_agent.eval.schema` (`TAXONOMY`, `DOMAIN_TAGS`, `DESCRIPTOR_TAGS`, `OPT_IN_TAGS`) and
+tests reject unknown tags, so filters cannot drift from the task files.
+
+**Opt-in tags.** A task tagged with one of `OPT_IN_TAGS` is selected only when `--tag` names that
+tag, or `--task` names the task. The one such tag so far is `external`: 10 tasks over the public
+UCI Bank Marketing data (domain tag `banking`; see `benchmarks/README.md`). Without it, every
+selection, the default run and the counts above included, is the same 80 synthetic tasks.
 
 ## Scoring
 
@@ -172,7 +177,9 @@ table. ADV behaviour is still judged once. The judge spend for L3 grows N-fold.
 
 - **Synthetic data.** Distributions are simple (lognormal amounts, Poisson counts, uniform
   dates), tables are clean apart from deliberate gaps, and schemas are small and well named.
-  Real warehouses with ambiguous columns, many tables, and messy types are harder.
+  Real warehouses with ambiguous columns, many tables, and messy types are harder. The 10
+  opt-in `external` tasks add one real public table, but it is a single small file, not a
+  warehouse.
 - **Planted patterns are strong and isolated.** Each L3 pattern is large and mostly the only
   signal in its table, so L3 measures whether the agent *looks* in the right place and reports
   it well, more than whether it can separate weak, confounded effects.

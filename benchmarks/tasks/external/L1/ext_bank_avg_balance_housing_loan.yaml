@@ -1,0 +1,14 @@
+id: ext_bank_avg_balance_housing_loan
+difficulty: L1
+dataset: data/external/bank_marketing.csv
+question: What is the average yearly balance (balance, in euros) of clients who have a housing loan (housing
+  = 'yes')?
+expected:
+  expected_value: 1290.3095
+  tolerance: 0.005
+  abs_tolerance: 0.0
+tags:
+- external
+- banking
+- aggregate
+- filter

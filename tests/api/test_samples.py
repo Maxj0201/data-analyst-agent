@@ -93,3 +93,4 @@ def test_bundled_benchmark_data_has_curated_questions():
     assert all(s.questions for s in samples), "every bundled sample needs example questions"
     # Adversarial benchmark fixtures (#15: injection column/file names, PII) are not offered.
     assert not [n for n in names if n.startswith("finance/") or n == "support/ticket_messages"]
+    assert not [n for n in names if n.startswith("external/")]  # third-party licence

@@ -1,0 +1,23 @@
+id: ext_bank_subscription_drivers
+difficulty: L3
+dataset: data/external/bank_marketing.csv
+question: Which client and campaign factors are associated with subscribing to the term deposit in this
+  bank marketing campaign, and which clients should the bank prioritise next time?
+expected:
+  rubric:
+  - States the overall subscription rate, about 11.5% (521 of 4,521 clients).
+  - Notes that clients whose previous campaign succeeded subscribe far more often (about 64.3%) than those
+    with no previous outcome recorded (about 9.1%).
+  - Identifies retired clients and students as the job groups with the highest rates (about 23.5% and
+    22.6%) and blue-collar as the lowest (about 7.3%).
+  - Notes that clients aged 60 and over subscribe much more often (about 31.6%) than clients aged 30-59
+    (about 10.1%).
+  - Notes that the rate falls as the number of contacts in this campaign rises (about 13.8% after one
+    contact vs 8.9% after four or more).
+  - Recommends prioritising concrete segments that follow from these findings.
+  pass_threshold: 0.67
+tags:
+- external
+- banking
+- open-ended
+- root-cause

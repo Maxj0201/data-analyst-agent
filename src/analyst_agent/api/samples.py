@@ -165,8 +165,10 @@ _CURATED: dict[str, _Curated] = {
 # Benchmark fixtures that exist to attack the agent (ADV tasks): prompt-injection column and
 # file names, PII in free text. They stay out of the sample picker; the benchmark still uses
 # them. Only consulted for ``benchmarks/data``-style names, so an operator's own sample dir
-# is unaffected unless it reuses these exact paths.
-_EXCLUDED_PREFIXES = ("finance/", "support/ticket_messages")
+# is unaffected unless it reuses these exact paths. ``external/`` holds third-party data under
+# its own licence (benchmarks/data/external/LICENSE.md: CC BY 4.0, which needs attribution the
+# picker does not show), used only by the opt-in `external` benchmark tasks.
+_EXCLUDED_PREFIXES = ("finance/", "support/ticket_messages", "external/")
 
 _MAX_DEPTH = 3
 

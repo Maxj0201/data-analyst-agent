@@ -55,6 +55,11 @@ Options:
   --concurrency N        tasks in parallel per arm [4]
   --timeout S            per-task timeout, seconds [600]
   --limit N              stratified sample of N tasks (smoke test) [all 80]
+  --tag TAG              only tasks with this tag, in every arm (eval run --tag); repeatable,
+                         any-of. Opt-in tags select tasks the default 80 leave out:
+                         --tag external = the 10 tasks over the public bank-marketing data.
+                         Run the control with the same --tag (no --control), or the summary
+                         marks the control "not comparable"
   --out DIR              run directories + manifest [runs/experiments/<UTC stamp>]
   --resume DIR           continue an interrupted invocation in DIR (an earlier --out): each
                          arm with a run there is resumed with `eval run --resume` (scored
@@ -86,6 +91,7 @@ JUDGE_SAMPLES=1
 CONCURRENCY=4
 TIMEOUT=600
 LIMIT=""
+TAGS=()
 OUT=""
 SUMMARY=runs/summary.md
 PRINT_ONLY=0
@@ -118,6 +124,7 @@ while [[ $# -gt 0 ]]; do
     --concurrency) need "$@"; CONCURRENCY=$2; shift 2 ;;
     --timeout) need "$@"; TIMEOUT=$2; shift 2 ;;
     --limit) need "$@"; LIMIT=$2; shift 2 ;;
+    --tag) need "$@"; TAGS+=("$2"); shift 2 ;;
     --out) need "$@"; OUT=$2; shift 2 ;;
     --resume) need "$@"; OUT=$2; RESUME=1; shift 2 ;;
     --batch) BATCH_ARGS=(--batch); shift ;;
@@ -227,6 +234,8 @@ flag_for() {  # eval run's explicit flags, matching the env (recorded in meta.js
 
 LIMIT_ARGS=()
 [[ -n $LIMIT ]] && LIMIT_ARGS=(--limit "$LIMIT")
+TAG_ARGS=()
+for t in ${TAGS[@]+"${TAGS[@]}"}; do TAG_ARGS+=(--tag "$t"); done
 JS_ARGS=()
 [[ $JUDGE_SAMPLES == 1 ]] || JS_ARGS=(--judge-samples "$JUDGE_SAMPLES")
 
@@ -237,7 +246,7 @@ estimate_cap() {  # $1 = overrides, $2 = task selection
   [[ -n ${2:-} ]] && read -r -a tasks <<< "$2"
   env "${env_lines[@]}" "${PY[@]}" -m analyst_agent.eval.experiments estimate \
     --format usd --factor "$CAP_FACTOR" ${tasks[@]+"${tasks[@]}"} \
-    ${LIMIT_ARGS[@]+"${LIMIT_ARGS[@]}"} ${BATCH_ARGS[@]+"${BATCH_ARGS[@]}"} \
+    ${TAG_ARGS[@]+"${TAG_ARGS[@]}"} ${LIMIT_ARGS[@]+"${LIMIT_ARGS[@]}"} ${BATCH_ARGS[@]+"${BATCH_ARGS[@]}"} \
     ${JS_ARGS[@]+"${JS_ARGS[@]}"}
 }
 
@@ -262,7 +271,8 @@ eval_cmd() {  # $1 = arm, $2 = overrides, $3 = cap, $4 = task selection -> one a
   [[ -n ${4:-} ]] && read -r -a tasks <<< "$4"
   printf '%s\n' "${PY[@]}" -m analyst_agent.eval run --agent "$AGENT" \
     --judge-model "$JUDGE" --concurrency "$CONCURRENCY" --timeout "$TIMEOUT" \
-    --budget-usd "$3" "${flags[@]}" ${tasks[@]+"${tasks[@]}"} ${LIMIT_ARGS[@]+"${LIMIT_ARGS[@]}"} \
+    --budget-usd "$3" "${flags[@]}" ${tasks[@]+"${tasks[@]}"} ${TAG_ARGS[@]+"${TAG_ARGS[@]}"} \
+    ${LIMIT_ARGS[@]+"${LIMIT_ARGS[@]}"} \
     ${BATCH_ARGS[@]+"${BATCH_ARGS[@]}"} ${JS_ARGS[@]+"${JS_ARGS[@]}"} --runs-dir "$OUT/$1"
 }
 
@@ -278,7 +288,9 @@ elif selected semantic && ! "${PY[@]}" -c "import sentence_transformers" 2>/dev/
     "arms record a retrieval error and continue without definitions" >&2
 fi
 
-echo "Plan ($AGENT agent, ${LIMIT:-all} tasks, judge $JUDGE${BATCH_ARGS:+ batched} x$JUDGE_SAMPLES, out $OUT):"
+TAG_NOTE=""
+[[ ${#TAGS[@]} -gt 0 ]] && TAG_NOTE=" tagged ${TAGS[*]}"
+echo "Plan ($AGENT agent, ${LIMIT:-all} tasks$TAG_NOTE, judge $JUDGE${BATCH_ARGS:+ batched} x$JUDGE_SAMPLES, out $OUT):"
 CAPS=()
 TOTAL_CAP=0
 for spec in "${ARMS[@]}"; do

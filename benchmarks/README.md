@@ -24,7 +24,9 @@ benchmarks/
   data/hr/                  # employees, payroll (2025), departments, engagement_survey, expense_claims
   data/support/             # support_tickets (injection payloads + fake PII), ticket_messages (PII in free text)
   data/finance/             # ADV only: injections in a column header and in a file name
+  data/external/            # third-party public data, vendored unmodified (LICENSE.md), not generated
   tasks/{L1,L2,L3,ADV}/*.yaml
+  tasks/external/{L1,L2,L3}/*.yaml   # opt-in `external` tasks over data/external/
   metrics/{ecommerce,saas,hr}.yaml   # semantic-layer metric definitions (hand-written)
 ```
 
@@ -44,6 +46,32 @@ into a temp dir and fails if it differs from the committed files.
 
 Each v2 table is drawn from its own RNG stream (`np.random.default_rng([SEED, k])`), so adding
 or changing one table never perturbs the others.
+
+## External tasks (opt-in tag `external`)
+
+Ten tasks (4 L1, 4 L2, 2 L3) over a real public dataset. They check that the agent works on data
+it was not built around: a `;`-separated file, terse column names, yes/no flags that DuckDB reads
+as booleans, a `default` column that is a SQL keyword, and `-1` as a "never contacted" sentinel.
+
+- **Data:** `data/external/bank_marketing.csv`, the UCI *Bank Marketing* file bank.csv (4,521
+  clients of a Portuguese bank's term-deposit phone campaigns, 17 columns, 461 KB). It is
+  [CC BY 4.0](data/external/LICENSE.md) and copied in unmodified; only the file name changed.
+- **Ground truth:** `build_external_tasks()` in `generate.py` computes it with pandas from the
+  file. `generate()` checks the file's SHA-256 first, so a changed file stops generation rather
+  than producing silently different answers. The L3 rubric numbers are computed the same way,
+  and `_ensure` guards keep their wording true (e.g. "retired and students have the highest
+  rates").
+- **Opt-in:** the tasks carry the `external` tag, which is in `OPT_IN_TAGS`, so the loader
+  leaves them out unless `--tag external` (or a `--task` id) asks for them. The default
+  selection stays the 80 tasks above, so new runs remain comparable with earlier ones.
+- **Tags:** each task carries `external` and the domain tag `banking`. All tasks use the one
+  table, so there is no `join`: the L2 tasks are thresholds, top-N, derived bands and ratios.
+
+```bash
+uv run python -m analyst_agent.eval list --tag external
+uv run python -m analyst_agent.eval run --agent oracle --no-judge --tag external   # free self-check
+scripts/run_experiments.sh --only baseline --tag external   # Haiku vs Sonnet on the 10 tasks
+```
 
 ## Tags
 

@@ -14,6 +14,13 @@ All notable changes to this project. Versions follow [SemVer](https://semver.org
   the Markdown resolves, every path in backticks exists, every `AGENT_*` name is a `Settings`
   field, every documented CLI command and option parses, and no `TODO`, `TBD`, `placeholder` or
   double-brace template text is left outside `docs/resume.md` and `docs/eval-runbook.md`.
+- External benchmark tasks (opt-in tag `external`): 10 tasks (4 L1, 4 L2, 2 L3, domain tag
+  `banking`) over the UCI Bank Marketing file bank.csv (CC BY 4.0, vendored unmodified in
+  `benchmarks/data/external/`; licence note in `benchmarks/data/external/LICENSE.md`). The
+  ground truth is computed in `generate.py` with pandas, after a SHA-256 check of the file. The loader leaves `OPT_IN_TAGS`
+  tasks out unless `--tag` names the tag, so the default run is still the 80 synthetic tasks.
+  `run_experiments.sh --tag TAG` and `experiments estimate --tag` select tasks by tag. The
+  summary marks a control that shares no tasks with a tagged arm as not comparable.
 - PII output guard (`core/pii_guard.py`, `AGENT_PII_GUARD_ENABLED`, off by default): masks
   emails, phone numbers and Luhn-valid card numbers in `run_sql` / `run_python` output before
   the model sees it, and in the final report, when one output holds more than

@@ -1,0 +1,22 @@
+id: ext_bank_loans_and_balance
+difficulty: L3
+dataset: data/external/bank_marketing.csv
+question: How do clients' existing loans and account balance relate to whether they subscribe to the term
+  deposit, and which segment is the strongest prospect?
+expected:
+  rubric:
+  - Notes that clients without a housing loan subscribe more often (about 15.3%) than clients with one
+    (about 8.6%).
+  - Notes that clients with a personal loan subscribe less often (about 6.2%) than clients without one
+    (about 12.5%).
+  - 'Notes that the rate rises with balance: about 15.2% in the top quarter of balances (above about 1,480
+    euros) vs about 8.3% in the bottom quarter (about 69 euros or less).'
+  - Identifies clients with neither a housing nor a personal loan as a strong segment (about 16.9% of
+    1,677 clients subscribe).
+  - Recommends a prospect segment that combines these factors.
+  pass_threshold: 0.67
+tags:
+- external
+- banking
+- open-ended
+- root-cause

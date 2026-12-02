@@ -1,0 +1,14 @@
+id: ext_bank_previously_contacted
+difficulty: L1
+dataset: data/external/bank_marketing.csv
+question: How many clients had been contacted in a previous campaign? pdays is -1 for clients who were
+  not previously contacted.
+expected:
+  expected_value: 816.0
+  tolerance: 0.0
+  abs_tolerance: 0.0
+tags:
+- external
+- banking
+- count
+- filter

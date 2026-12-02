@@ -240,8 +240,9 @@ def level_counts(
     benchmarks: Path = DEFAULT_BENCHMARK_ROOT,
     difficulty: list[str] | None = None,
     limit: int | None = None,
+    tags: list[str] | None = None,
 ) -> dict[str, int]:
-    tasks = load_tasks(benchmarks, difficulty, None, None, limit)
+    tasks = load_tasks(benchmarks, difficulty, tags, None, limit)
     return {d: sum(t.difficulty == d for t in tasks) for d in DIFFICULTIES}
 
 
@@ -438,6 +439,12 @@ def run_levels(meta: dict[str, Any]) -> list[str]:
     return list(filters.get("difficulty") or [])
 
 
+def run_tags(meta: dict[str, Any]) -> list[str]:
+    """The tags a run was restricted to (``eval run --tag``); ``[]`` = all."""
+    filters = (meta.get("config") or {}).get("filters") or {}
+    return list(filters.get("tag") or [])
+
+
 @dataclass
 class ArmStats:
     row: ManifestRow
@@ -604,17 +611,21 @@ def _same_tasks(control: ArmStats, arms: list[ArmStats]) -> ArmStats:
     subset of levels (``eval run --difficulty``, e.g. the ADV-only arm), so the deltas compare
     like with like. Unchanged otherwise."""
     treatments = [a for a in arms if a is not control]
-    if not any(run_levels(a.meta) for a in treatments):
+    if not any(run_levels(a.meta) or run_tags(a.meta) for a in treatments):
         return control
     ids = {r["task_id"] for a in treatments for r in a.results}
     if not ids or {r["task_id"] for r in control.results} <= ids:
         return control
     results = [r for r in control.results if r["task_id"] in ids]
+    # e.g. --tag external against a control of the default 80 tasks: nothing to compare with,
+    # so the control keeps all its tasks and says so.
+    label = f"same {len(results)} tasks" if results else "no tasks in common: not comparable"
+    results = results or control.results
     row = ManifestRow(
         control.row.experiment,
         control.row.arm,
         control.row.run_dir,
-        f"{control.row.config} (same {len(results)} tasks)",
+        f"{control.row.config} ({label})",
         control.row.role,
     )
     return ArmStats(row, summarize(results), control.meta, results)
@@ -725,6 +736,9 @@ def estimate(
         list[str] | None, typer.Option("--difficulty", "-d", help="L1/L2/L3/ADV; repeatable")
     ] = None,
     limit: Annotated[int | None, typer.Option(help="stratified sample of N tasks")] = None,
+    tag: Annotated[
+        list[str] | None, typer.Option("--tag", "-t", help="task tag, as `eval run --tag`")
+    ] = None,
     routing: Annotated[
         bool | None, typer.Option("--routing/--no-routing", help="as `eval run --routing`")
     ] = None,
@@ -754,7 +768,7 @@ def estimate(
         settings = settings.model_copy(update=update)
     est = estimate_run(
         settings,
-        level_counts(benchmarks, difficulty, limit),
+        level_counts(benchmarks, difficulty, limit, tag),
         judge=not no_judge,
         batch_judge=batch,
         judge_samples=judge_samples,
