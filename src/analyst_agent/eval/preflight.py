@@ -409,7 +409,7 @@ def cost_table(
     grand = 0.0
     for i, (exp, _title, arms) in enumerate(PLAN, 1):
         total = sum(
-            estimate_run(settings_for(a.env), counts, batch_judge=batch_judge).total_usd
+            estimate_run(settings_for(a.env), a.counts(counts), batch_judge=batch_judge).total_usd
             for a in arms
         )
         alone = total if any(a.name == CONTROL for a in arms) else total + control

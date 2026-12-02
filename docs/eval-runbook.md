@@ -504,6 +504,44 @@ Count tokens over the run's results as `load_results` returns them. With `--batc
 `results.jsonl` holds a `pending_judge` row and then the judged row for every L3 and ADV task;
 summing the raw file counts those tasks twice (that is how an earlier note here got 40.2%).
 
+## Follow-up experiments: replicate, opus, hybrid-sweep
+
+Three more opt-in experiments, each compared with the `--control` run:
+
+| `--only` | Arms | Tasks | Planning estimate (cap ×1.5) |
+|---|---|---|---|
+| `replicate` | `sonnet-replicate`: the control config again | all 80 | $4.04 ($6.06) |
+| `opus` | `opus`: `AGENT_MODEL=claude-opus-5-5` (`--opus`), all features off; the critic is Opus too | all 80 | $7.78 ($11.67) |
+| `hybrid-sweep` | `hybrid-w<W>`: semantic layer, `hybrid` backend, `AGENT_SEMANTIC_HYBRID_WEIGHT=W` for each W of `--hybrid-weights` (default 0.2 0.35 0.65 0.8; 0.5 is the semantic experiment's `semantic-hybrid`) | the 40 L2 + L3 tasks | $3.20 ($4.80) each |
+
+The estimates price the judge directly. The sweep's table compares each weight with the
+control's same 40 tasks. `scripts/rerun-20261202.sh` runs all three with 3 judge samples, a
+preflight first, and fixed caps ($7, $15 and $4 per sweep arm); `--dry-run` rehearses it for
+free.
+
+### Run-to-run noise (`eval variance`)
+
+Give it two or more runs of one config (the control and its replicates):
+
+```bash
+uv run python -m analyst_agent.eval variance runs/experiments/rerun-20261119/sonnet/20261120T021738Z/rescored runs/experiments/cache-20261202/sonnet-cache/20261202T075401Z --out runs/variance.md
+```
+
+Per level it prints:
+
+- each run's accuracy, and the mean ± std across runs;
+- a per-task std, the noise of one run's accuracy estimated from each task's pass/fail variation
+  across runs;
+- the minimum detectable delta (MDD) at alpha 0.05 and 80% power (`--alpha`, `--power`), from
+  that per-task std: 2.80 × √2 × std for one treatment run against one control run, and against
+  the mean of the N runs;
+- the tasks whose outcome changed between runs.
+
+The MDD uses the per-task std because with 2 or 3 runs the across-run std is unstable. Tasks
+that flip in opposite directions cancel out: the 2026-11-19 control and the 2026-12-02 cache
+run both scored 75.0% on L3, yet 6 of the 16 L3 tasks changed outcome. Tasks are treated as
+independent, and the std comes from few runs, so read the MDD as an order of magnitude.
+
 ## Running by hand
 
 The script only wraps the commands below. Run them from the repo root; every `eval run` writes
@@ -588,7 +626,9 @@ All runs at once: write a manifest (tab-separated, header
 - **Noise.** One L1/L2 task is 4.2 pp of its level, one L3/ADV task 6.25 pp, and the judge
   adds variance on L3/ADV. Treat differences of one or two tasks as noise. For a claim you want
   to put in the README, repeat the two arms involved (e.g. `--only critic` twice, reusing the
-  same control) and report the range.
+  same control) and report the range. `eval variance` turns repeated control runs into a
+  minimum detectable delta per level
+  ([Run-to-run noise](#run-to-run-noise-eval-variance)).
 - **Cost** is estimated from the price table, not billed amounts. `$/task` is the agent (incl.
   critic and router); *Total $* adds the judge, which is the same model in every arm.
 - **Critic experiment.** With the critic off, *Critic rounds* is 0 and every task ends

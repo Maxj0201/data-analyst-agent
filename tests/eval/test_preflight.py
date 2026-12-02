@@ -39,7 +39,7 @@ ALL_INSTALLED = {"api": [], "embeddings": [], "frontend": [], "mcp": []}
 
 
 def test_runbook_models_cover_every_arm_judge_last() -> None:
-    assert runbook_models() == ["claude-haiku-5-5", "claude-sonnet-5-5"]
+    assert runbook_models() == ["claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5"]
     assert runbook_models("claude-opus-5-5")[-1] == "claude-opus-5-5"
 
 
@@ -59,10 +59,11 @@ def test_models_ok_with_fake_llm() -> None:
     assert [c.name for c in checks] == [
         "API key valid",
         "model claude-haiku-5-5",
+        "model claude-opus-5-5",
         "model claude-sonnet-5-5",
         "judge structured output (claude-sonnet-5-5)",
     ]
-    assert all(c.ok for c in checks) and cost.calls == 3
+    assert all(c.ok for c in checks) and cost.calls == 4
     ping = llm.calls[0]
     assert ping["max_tokens"] == 1 and ping["effort"] == "low"
     assert ping["model"] == "claude-haiku-5-5"
@@ -128,7 +129,7 @@ def test_cost_table_matches_the_plan_estimates() -> None:
     counts = level_counts()
     table, grand = cost_table(counts)
     expected = sum(
-        estimate_run(settings_for(a.env), counts).total_usd
+        estimate_run(settings_for(a.env), a.counts(counts)).total_usd
         for _exp, _title, arms in PLAN
         for a in arms
     )
@@ -136,7 +137,7 @@ def test_cost_table_matches_the_plan_estimates() -> None:
     assert table.count("\n") == 2 + len(PLAN)  # header, rule, one row per experiment, total
     _, batched = cost_table(counts, batch_judge=True)
     judge = sum(
-        estimate_run(settings_for(a.env), counts).judge_usd
+        estimate_run(settings_for(a.env), a.counts(counts)).judge_usd
         for _exp, _title, arms in PLAN
         for a in arms
     )

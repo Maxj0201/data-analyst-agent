@@ -5,6 +5,15 @@ All notable changes to this project. Versions follow [SemVer](https://semver.org
 ## [Unreleased]
 
 ### Added
+- `eval variance RUN_DIR...`: run-to-run noise of one config from N runs. Per level it reports
+  accuracy mean ± std, a per-task std (pass/fail variance pooled over tasks, so opposite flips
+  do not cancel), the minimum detectable delta at alpha 0.05 / 80% power, and the tasks that
+  changed outcome (`eval/variance.py`).
+- `run_experiments.sh` opt-in experiments: `replicate` (the control config again), `opus` (Opus
+  5.5 as the agent, `--opus`) and `hybrid-sweep` (hybrid semantic layer at each
+  `--hybrid-weights` value, L2 + L3 tasks only). Every arm now pins
+  `AGENT_SEMANTIC_HYBRID_WEIGHT=0.5`. `scripts/rerun-20261202.sh` runs all three after a
+  preflight, then `eval variance` over the three control runs.
 - `LICENSE` (MIT), `SECURITY.md` (reporting, sandbox guarantees and limits) and a pull request
   template that mirrors `CLAUDE.md`.
 - `.pre-commit-config.yaml` (`make hooks`): ruff, ruff format, `uv lock --check`, and
@@ -27,6 +36,8 @@ All notable changes to this project. Versions follow [SemVer](https://semver.org
   κ 0.912).
 
 ### Changed
+- The preflight's per-experiment cost table prices each arm on its own tasks (the ADV-only and
+  L2 + L3 arms were priced on all 80).
 - Prompt caching covers the agent's conversation, not only the tools and system prompt. Each
   agent turn now sets a second breakpoint on the newest block (`cache_history`), so a turn reads
   the earlier turns from the cache instead of paying full price for them. Before, 56% of the

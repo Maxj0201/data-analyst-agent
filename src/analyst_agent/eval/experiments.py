@@ -251,7 +251,11 @@ def level_counts(
 
 HAIKU = "claude-haiku-5-5"
 SONNET = "claude-sonnet-5-5"
+OPUS = "claude-opus-5-5"
 JUDGE = SONNET
+# AGENT_SEMANTIC_HYBRID_WEIGHT values of the hybrid-sweep experiment (0.5, the default, is the
+# semantic-hybrid arm of the semantic experiment).
+HYBRID_WEIGHTS = ("0.2", "0.35", "0.65", "0.8")
 
 # Every arm pins every feature flag so a local .env cannot leak into a comparison.
 BASE_ENV: dict[str, str] = {
@@ -264,6 +268,7 @@ BASE_ENV: dict[str, str] = {
     "AGENT_MODEL_L3": "",
     "AGENT_SEMANTIC_LAYER_ENABLED": "false",
     "AGENT_SEMANTIC_BACKEND": "bm25",
+    "AGENT_SEMANTIC_HYBRID_WEIGHT": "0.5",
     "AGENT_STRUCTURED_REPORT_ENABLED": "false",
     "AGENT_MEMORY_ENABLED": "false",
     "AGENT_APPROVAL_ENABLED": "false",
@@ -341,7 +346,37 @@ PLAN: list[tuple[str, str, list[Arm]]] = [
         "Prompt caching: the control config re-run with conversation caching (Sonnet)",
         [Arm("sonnet-cache", {})],
     ),
+    # The experiments below run only when asked for (run_experiments.sh --only ...).
+    (
+        # The control config again, to measure run-to-run noise (eval variance).
+        "replicate",
+        "Control replicate: the control config run again (Sonnet)",
+        [Arm("sonnet-replicate", {})],
+    ),
+    (
+        "opus",
+        "Baseline model: Opus vs Sonnet (all features off)",
+        [Arm("opus", {"AGENT_MODEL": OPUS})],
+    ),
+    (
+        "hybrid-sweep",
+        "Semantic hybrid weight sweep (Sonnet, L2 + L3 tasks)",
+        [
+            Arm(
+                f"hybrid-w{w}",
+                {
+                    "AGENT_SEMANTIC_LAYER_ENABLED": "true",
+                    "AGENT_SEMANTIC_BACKEND": "hybrid",
+                    "AGENT_SEMANTIC_HYBRID_WEIGHT": w,
+                },
+                ("L2", "L3"),
+            )
+            for w in HYBRID_WEIGHTS
+        ],
+    ),
 ]
+# Experiments run_experiments.sh leaves out unless named with --only.
+OPT_IN = ("cache", "replicate", "opus", "hybrid-sweep")
 
 
 def settings_for(env: dict[str, str]) -> Settings:
@@ -523,7 +558,7 @@ def _extra_columns(exp: str) -> list[tuple[str, Any]]:
             ("Intervention", lambda a: _pct(a.summary["critic_intervention_rate"])),
             ("Correction", lambda a: _pct(a.summary["critic_correction_rate"])),
         ]
-    if exp == "semantic":
+    if exp in ("semantic", "hybrid-sweep"):
 
         def retrieved(a: ArmStats) -> str:
             m = a.summary["mean_metrics_retrieved"]
