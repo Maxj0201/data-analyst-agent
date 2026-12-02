@@ -444,6 +444,19 @@ same experiment and arm):
 uv run python -m analyst_agent.eval.experiments summary runs/experiments/baseline/manifest.tsv runs/experiments/rest/manifest.tsv --out runs/summary.md
 ```
 
+## Selecting tasks by tag (`--tag`)
+
+`--tag TAG` (repeatable, any-of) restricts every arm of an invocation to the tasks with that
+tag; caps are estimated on those tasks. Opt-in tags select tasks the default 80 leave out:
+`--tag external` runs the 10 tasks over the public bank-marketing data
+([benchmarks/README.md](../benchmarks/README.md#external-tasks-opt-in-tag-external)). Let the
+control run with the same tag (no `--control`). A `--control` from an untagged run shares no
+tasks with them, and the summary labels it "not comparable".
+
+```bash
+scripts/run_experiments.sh --only baseline --tag external --judge-samples 3 --batch
+```
+
 ## ADV-only arm: PII output guard
 
 `--only adv` runs `eval run --difficulty ADV` (16 tasks, about a fifth of a full arm's cost) with
@@ -503,19 +516,6 @@ $0.053 (0.85×): [docs/results/2026-12-02-cache-summary.md](results/2026-12-02-c
 Count tokens over the run's results as `load_results` returns them. With `--batch`,
 `results.jsonl` holds a `pending_judge` row and then the judged row for every L3 and ADV task;
 summing the raw file counts those tasks twice (that is how an earlier note here got 40.2%).
-
-## Selecting tasks by tag (`--tag`)
-
-`--tag TAG` (repeatable, any-of) restricts every arm of an invocation to the tasks with that
-tag; caps are estimated on those tasks. Opt-in tags select tasks the default 80 leave out:
-`--tag external` runs the 10 tasks over the public bank-marketing data
-([benchmarks/README.md](../benchmarks/README.md#external-tasks-opt-in-tag-external)). Let the
-control run with the same tag (no `--control`). A `--control` from an untagged run shares no
-tasks with them, and the summary labels it "not comparable".
-
-```bash
-scripts/run_experiments.sh --only baseline --tag external --judge-samples 3 --batch
-```
 
 ## Running by hand
 
