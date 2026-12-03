@@ -4,6 +4,15 @@ All notable changes to this project. Versions follow [SemVer](https://semver.org
 
 ## [Unreleased]
 
+### Added
+- `scripts/demo-local.sh`: the live demo without Docker. It starts the API (uvicorn) and the
+  Streamlit UI from the checkout with `AGENT_SAMPLES_ENABLED=true`,
+  `AGENT_MODEL=claude-sonnet-5-5` and `AGENT_PII_GUARD_ENABLED=true`, waits for both health
+  checks, opens the browser and prints the SaaS sample's three example questions in click order.
+  It reads `ANTHROPIC_API_KEY` from the environment only and refuses to start without it, refuses
+  busy ports, and stops both servers on Ctrl-C or SIGTERM (`tests/test_demo_local.py`, no API key
+  needed).
+
 ## [0.2.1] - 2026-12-03
 
 Experiments complete. The last semantic-layer run settles the question: at the tuned weight 0.8

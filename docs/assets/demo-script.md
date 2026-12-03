@@ -12,6 +12,10 @@ AGENT_ROUTING_ENABLED=true AGENT_SEMANTIC_LAYER_ENABLED=true AGENT_APPROVAL_ENAB
 AGENT_APPROVAL_ROW_THRESHOLD=0 AGENT_TRACE_STORE_ENABLED=true scripts/demo.sh
 ```
 
+- Without Docker, `scripts/demo-local.sh` starts the API and UI from the checkout (samples on,
+  Sonnet, PII guard on), opens the browser and prints the three example questions in click
+  order. Pass the same flags in front of it instead of `scripts/demo.sh`. It refuses to start
+  without `ANTHROPIC_API_KEY` in the environment; Ctrl-C stops both servers.
 - `AGENT_APPROVAL_ROW_THRESHOLD=0` gates every `SELECT`, so the approval card always appears.
   Without it only large queries, `run_python` and budget overruns are gated.
 - Open http://localhost:8501 and the terminal side by side. Run the question once beforehand
