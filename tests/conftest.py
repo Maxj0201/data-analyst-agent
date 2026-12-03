@@ -11,6 +11,12 @@ from pathlib import Path
 os.environ["ANALYST_ENV_FILE"] = os.devnull + ".no-dotenv-in-tests"
 for _name in [n for n in os.environ if n.startswith("AGENT_")]:
     del os.environ[_name]
+# CLI error output must be plain text, as on a developer's terminal. GitHub Actions sets
+# GITHUB_ACTIONS / FORCE_COLOR, so typer's rich panels added ANSI codes and wrapped messages at
+# 80 columns, breaking `"..." in result.output` asserts. typer reads these at import time.
+os.environ["_TYPER_FORCE_DISABLE_TERMINAL"] = "1"
+os.environ["TERMINAL_WIDTH"] = "1000"
+os.environ.pop("FORCE_COLOR", None)
 
 import pytest  # noqa: E402
 
