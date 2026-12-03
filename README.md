@@ -220,6 +220,10 @@ uv run analyst-agent ask -v --data benchmarks/data/ecommerce/orders.csv "Which m
 scripts/demo.sh   # Docker: API + UI with bundled sample datasets, prints the URL
 ```
 
+```bash
+scripts/demo-local.sh   # no Docker: same, from this checkout, Sonnet + PII guard; Ctrl-C stops it
+```
+
 `--dry-run` replaces only the LLM with a scripted one: the loop, tools, sandbox and critic path
 are real. Every feature flag can be combined with it, for example
 `--routing --semantic-layer --require-approval --auto-approve --trace trace.json`. The
