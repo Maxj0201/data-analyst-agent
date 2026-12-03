@@ -1,0 +1,3 @@
+experiment	arm	role	run_dir	config
+semantic	semantic-hybrid-w0.8	treatment	runs/experiments/hybrid08-20261203/semantic-hybrid-w0.8/20261203T002903Z	semantic layer, hybrid, weight 0.8
+semantic	sonnet	control	runs/experiments/rerun-20261119/sonnet/20261120T021738Z/rescored	Sonnet, all features off
