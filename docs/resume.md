@@ -83,7 +83,7 @@ About 220 words, which is 90 seconds at a normal pace.
 
 ---
 
-## 3. Ten likely interview questions
+## 3. Eleven likely interview questions
 
 ### Q1. How is the Python sandbox designed, and why those layers?
 
@@ -241,6 +241,20 @@ Measurement first, then hardening, then breadth (README roadmap, integration not
 5. Build a harder benchmark: messy real schemas, Parquet and SQLite inputs, multi-turn
    injections, and a held-out set kept out of the repo.
 
+### Q11. You built a semantic layer. Why is it off by default?
+
+Because I measured it, and it never beat the control. The layer retrieves metric definitions
+(BM25, embeddings, or a hybrid of both) and puts them in the prompt. I tried seven configurations.
+Over all 80 tasks, BM25 lost 6.2 pp, embedding 1.2 pp and hybrid at weight 0.5 lost 8.7 pp,
+mostly on L3. A weight sweep on the 40 L2 + L3 tasks rose from 70.0% at 0.2 to 82.5% at 0.8 and
+never fell, so I made 0.8 the default weight. Then I ran the tuned weight on the full benchmark:
+87.3%, -3.7 pp against 91.0%, at 0.89× the cost. That is within noise (the MDD is 10.6 pp), so
+the honest summary is "no measurable gain", not "it hurts". My hypothesis, not measured: the
+benchmark's schemas are small and well named, so the model rarely needs a glossary; the layer
+should earn its place on messy warehouse schemas, which this benchmark does not have. It ships
+behind `AGENT_SEMANTIC_LAYER_ENABLED`, off. ([README.md](../README.md) *Results* §3,
+[semantic-layer.md](semantic-layer.md))
+
 ---
 
 ## 4. The five hardest integration bugs (STAR), plus one measured feature
@@ -332,6 +346,7 @@ above the control. One task is within noise; adv_06 still fails on names.
 | Prompt caching: $0.053 → $0.045 per task (0.85×), cache hit rate 43.5% → 69.1%, same 71 tasks passed | That caching saves 15% on every workload: it depends on how many turns a task takes |
 | Three runs of the control config: 91.0%, 89.9%, 85.0%; 13 of 78 tasks changed outcome (10 of 16 L3). MDD one run vs one: 10.6 pp overall, 45.2 pp L3 | That any single arm's delta is real: none exceeds the MDD |
 | Opus 5.5: 92.5% at $0.114/task (2.15× the control), +1.5 pp, within noise | That Opus is more accurate than Sonnet on this benchmark |
-| Hybrid semantic weight: L2 + L3 accuracy 70.0% → 82.5% from weight 0.2 to 0.8, never falling; default now 0.8 | That 0.8 beats 0.5, or that the layer beats no layer: all inside the 20.6 pp MDD, all below the control |
+| Hybrid semantic weight: L2 + L3 accuracy 70.0% → 82.5% from weight 0.2 to 0.8, never falling; default now 0.8 | That 0.8 beats 0.5: the spread is inside the 20.6 pp MDD |
+| Semantic layer: 7 configurations tried, none beat the control; the tuned weight 0.8 scores 87.3% on all 80 tasks (-3.7 pp, within noise) at 0.89× cost, so the layer stays off | That the layer hurts, or that it would not help on messier schemas |
 | External tasks (UCI Bank Marketing, 10 tasks): 80.0%, all 8 L1/L2 passed, $0.033/task | Anything beyond "no large drop": 10 tasks, and the 2 L3 rubrics expect bands the questions do not name |
-| Real spend for the 17 published arms: $63.50, plus $0.44 for judge calibration | |
+| Real spend for the 18 published arms: $67.60, plus $0.44 for judge calibration | |

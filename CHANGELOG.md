@@ -4,11 +4,35 @@ All notable changes to this project. Versions follow [SemVer](https://semver.org
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-03
+
+Experiments complete. The last semantic-layer run settles the question: at the tuned weight 0.8
+it scores 87.3% on all 80 tasks (-3.7 pp, within noise), so after 7 configurations none beat the
+control and the layer stays off by default. CI runs again after a month of silently failing.
+
 ### Added
+- README *Results*: semantic-hybrid-w0.8, the full 80-task run at the tuned weight (2026-12-03,
+  `92303aa`): 87.3% (69 of 79 graded), $0.047 per task (0.89×), cache hit 69.0%. Summary and
+  manifest in `docs/results/2026-12-03-hybrid08-*`.
+- `docs/resume.md` Q11: why the semantic layer is off by default.
 - README *Results*: a generalisation row for the 10 `external` tasks (UCI Bank Marketing, the
   control config, 2026-12-03): 80.0% (8/10), $0.033 per task; L1 and L2 8/8, L3 0/2. The L3
   rubrics expect bands the questions do not name. Summary and manifest in
   `docs/results/2026-12-03-external-*`.
+
+### Changed
+- README *Results* reads as one story: baseline (Sonnet, Haiku, Opus) → what helped (PII guard,
+  prompt caching) → what did not (critic, structured reports, routing, semantic layer) → why most
+  deltas are noise (three-run MDD) → generalisation, then the full table. Status: experiments
+  complete (v0.2.x).
+- The Nightly workflow (sandbox escape fuzzer) is enabled again; it had not run since
+  2026-11-13.
+
+### Fixed
+- CI had not run since 2026-11-04: GitHub rejected `ci.yml` because the eval-smoke job used the
+  `runner` context in its job-level `env` (#52). The first real run then failed 3 tests, fixed in
+  #53: typer's rich error panels under GitHub Actions (colour, 80 columns) split the asserted
+  text, and the drift test tampered with the vendored external CSV on Linux.
 
 ## [0.2.0] - 2026-12-02
 
@@ -291,6 +315,7 @@ below is offline, with a scripted LLM or a fake API. The README *Results* table 
 | Docker images (`api` / `frontend`) | build; 984 / 832 MB on disk, 222 / 191 MB compressed; sandbox probes pass inside |
 | `eval judge-calibrate --fake` | 100% agreement, κ 1.000 (oracle fake; this checks the plumbing) |
 
-[Unreleased]: https://github.com/maxj0201/data-analyst-agent/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/maxj0201/data-analyst-agent/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/maxj0201/data-analyst-agent/releases/tag/v0.2.1
 [0.2.0]: https://github.com/maxj0201/data-analyst-agent/releases/tag/v0.2.0
 [0.1.0]: https://github.com/maxj0201/data-analyst-agent/releases/tag/v0.1.0
