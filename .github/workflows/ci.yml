@@ -67,7 +67,6 @@ jobs:
     env:
       ANTHROPIC_API_KEY: ""
       ANTHROPIC_BASE_URL: "http://127.0.0.1:9"
-      AGENT_ARTIFACTS_DIR: ${{ runner.temp }}/artifacts
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -83,6 +82,9 @@ jobs:
         #     task must complete (no error, timeout, max_turns or budget stop);
         #  3. the same with every feature flag on (routing, semantic layer, structured reports,
         #     memory, approval gating every SELECT with auto-approve, trace store, JSON logs).
+        # The runner context is not available in a job-level env, only in a step's.
+        env:
+          AGENT_ARTIFACTS_DIR: ${{ runner.temp }}/artifacts
         run: make eval RUNS=${{ runner.temp }}/runs
       - name: Upload eval runs
         if: always()
