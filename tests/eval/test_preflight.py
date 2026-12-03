@@ -119,7 +119,9 @@ def test_benchmark_regeneration_detects_drift(tmp_path: Path) -> None:
     assert check_benchmark_regenerates(DEFAULT_BENCHMARK_ROOT).ok
     root = tmp_path / "bench"
     shutil.copytree(DEFAULT_BENCHMARK_ROOT, root)
-    csv = next((root / "data").rglob("*.csv"))
+    # A generated CSV: the vendored external/ files have their own SHA-256 guard, which would
+    # stop the generator before the drift check (and rglob order differs between filesystems).
+    csv = sorted(p for p in (root / "data").rglob("*.csv") if "external" not in p.parts)[0]
     csv.write_text(csv.read_text() + "tampered\n")
     c = check_benchmark_regenerates(root)
     assert not c.ok and "differs" in c.detail
