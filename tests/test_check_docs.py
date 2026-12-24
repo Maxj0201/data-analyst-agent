@@ -191,7 +191,6 @@ def test_todo_and_placeholders() -> None:
         (2, "'placeholder'"),
         (6, "'{{'"),
     ]
-    assert list(cd.check_todo(doc(text, "docs/resume.md"))) == []
     assert list(cd.check_todo(doc(text, "docs/eval-runbook.md"))) == []
 
 

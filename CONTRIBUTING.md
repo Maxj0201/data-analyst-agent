@@ -137,7 +137,7 @@ Check each one that applies:
   `#anchor` that does not resolve, a path in backticks that does not exist, an `AGENT_*` name
   that is not a `Settings` field, a project command (`analyst-agent ...`, `eval run ...`,
   `scripts/*.sh ...`, `make ...`) whose subcommand or option does not exist, and a sentence with
-  `TODO`, `TBD`, `placeholder` or a double-brace template slot outside `docs/resume.md` and
+  `TODO`, `TBD`, `placeholder` or a double-brace template slot outside
   `docs/eval-runbook.md`. A line that has to
   quote something stale (a dated record citing an old command) can end with
   `<!-- check-docs: ignore -->`. `docs/architecture.md` describes `main`. If you change the diagram, check that
