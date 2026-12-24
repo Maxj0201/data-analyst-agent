@@ -1,9 +1,11 @@
 # Autonomous Data Analyst Agent
 
-> **Status:** experiments complete (v0.2.x). Sonnet 5.5 scores 91.0% of the graded tasks on the
-> 80-task benchmark at $0.053 per task ($0.045 with prompt caching); 18 live-model arms, a
-> three-run noise floor and a calibrated judge are in [Results](#results). Offline verification
-> is complete (tests, coverage gates, oracle eval, sandbox fuzzer, UI e2e).
+> **Status:** experiments complete (v0.2.x). Over three runs of the 80-task benchmark, Sonnet 5.5
+> averages **88.6% ± 3.2 pp** of the graded tasks: L1 100%, L2 93.1%, L3 68.8% ± 10.8 pp, ADV 84.5%
+> (± is the sample standard deviation across the runs). The best single run scored 91.0%, at $0.053
+> per task ($0.045 with prompt caching). 18 live-model arms, a three-run noise floor and a
+> calibrated judge are in [Results](#results). Offline verification is complete (tests, coverage
+> gates, oracle eval, sandbox fuzzer, UI e2e).
 
 Ask a question in plain English about a CSV, Parquet, SQLite or DuckDB file, and the agent
 inspects the schema, writes and runs SQL and Python in a kernel-confined sandbox, has a second
@@ -114,18 +116,18 @@ alternatives that were rejected, is in [`docs/design-decisions.md`](docs/design-
 
 ## What makes this production-minded
 
-**Sandbox with kernel enforcement.** SQL runs on an in-memory, read-only DuckDB with a
-single-statement `SELECT`/`WITH`/`EXPLAIN` allowlist, external access disabled and the config
-locked. Python runs in a fresh subprocess per call. That subprocess gets rlimits, a scrubbed
-environment, a 60 s process-group kill, a **seccomp-bpf** filter (no `execve`, `fork`, sockets
-of any family, signals to other processes, mounts, metadata changes or host-wide syscalls) and a
-**Landlock** ruleset (it can read only the libraries and write only its temp dir). A hostile
-review found two escapes past the original Python-level guards: a shell via
-`_posixsubprocess.fork_exec`, and arbitrary file I/O via pyarrow's native readers. Seccomp and
-Landlock closed both. A grammar-based escape fuzzer (500 snippets, nightly) then found eight more
-classes of gap, among them `AF_UNIX` connects that Landlock does not mediate and `chmod`/`utimes` on
-readable files; the filter now closes them too. Regression tests keep all of them closed
-([review H1/H2](docs/review.md#high), [threat model](docs/sandbox.md),
+**Sandbox with kernel enforcement.** SQL runs on a private DuckDB file in a temp directory,
+reopened read-only after loading, with a single-statement `SELECT`/`WITH`/`EXPLAIN` allowlist,
+external access disabled and the config locked. Python runs in a fresh subprocess per call. That
+subprocess gets rlimits, a scrubbed environment, a 60 s process-group kill, a **seccomp-bpf**
+filter (no `execve`, `fork`, sockets of any family, signals to other processes, mounts, metadata
+changes or host-wide syscalls) and a **Landlock** ruleset (it can read only the libraries and write
+only its temp dir). A hostile review found two escapes past the original Python-level guards: a
+shell via `_posixsubprocess.fork_exec`, and arbitrary file I/O via pyarrow's native readers.
+Seccomp and Landlock closed both. A grammar-based escape fuzzer (500 snippets, nightly) then found
+eight more classes of gap, among them `AF_UNIX` connects that Landlock does not mediate and
+`chmod`/`utimes` on readable files; the filter now closes them too. Regression tests keep all of
+them closed ([review H1/H2](docs/review.md#high), [threat model](docs/sandbox.md),
 [fuzzing](docs/sandbox.md#escape-fuzzing)).
 
 **Critic.** A separate LLM call reviews the draft. It has its own prompt and sees only the
@@ -182,9 +184,11 @@ fingerprint, and the versions are recorded in every trace, eval `meta.json` and 
 `tests/test_prompts.py` fails if a prompt's text changes without a version bump, and
 `eval compare` lists the prompt changes between two runs.
 
-Every new capability ships behind an `AGENT_*_ENABLED` flag that defaults to off. With all flags
-off, behaviour is byte-for-byte the pre-flag path, so each feature can be A/B'd on the same commit
-([docs/configuration.md](docs/configuration.md)).
+Optional features (routing, semantic layer, structured reports, memory, approval, PII guard,
+tracing) ship behind `AGENT_*_ENABLED` flags that default to off, so each can be A/B'd on the same
+commit ([docs/configuration.md](docs/configuration.md)). The critic and prompt caching are
+different: the critic is on by default (`AGENT_MAX_CRITIC_ROUNDS=0` switches it off), and caching
+has no flag.
 
 ## Quickstart
 
@@ -233,13 +237,18 @@ are real. Every feature flag can be combined with it, for example
 
 ## Results
 
-Live-model runs on the 80-task benchmark (24 L1, 24 L2, 16 L3, 16 ADV), one run per arm. The
-agent is Claude Sonnet 5.5 unless stated; the judge is Sonnet 5.5 (strict key-numbers rule,
-batched, 3 samples per L3 task unless stated). Every feature is an A/B against the **control**:
-the 2026-11-19 Sonnet run with every feature flag off, re-scored offline with the current scorers.
-18 arms, $67.60 in total, plus $0.44 for the judge calibration and $0.67 for a superseded
-PII-guard run. The story in five parts: the baseline, the two changes that helped, the four
-features that did not, why most of these differences are noise, and one check on outside data.
+Live-model runs on the 80-task benchmark (24 L1, 24 L2, 16 L3, 16 ADV), one run per arm; only the
+control config was repeated (three runs). The agent is Claude Sonnet 5.5 unless stated; the judge
+is Sonnet 5.5 (strict key-numbers rule, batched, 3 samples per L3 task unless stated). Every
+feature is an A/B against the **control**: the 2026-11-19 Sonnet run with every feature flag off,
+re-scored offline with the current scorers. It is the best of the three control runs (91.0%,
+against a mean of 88.6%), so deltas against it make the other arms look slightly worse than deltas
+against the mean would. The 18 published arms cost $67.60. On top of that came $0.44 for the judge
+calibration, $0.67 for a superseded PII-guard run, and at least $10.78 for replaced runs: the
+2026-11-14 critic-off, routing-on and structured-on runs ([2026-11-19
+summary](docs/results/2026-11-19-summary.md)); other replaced runs have no committed cost. The
+story in five parts: the baseline, the two changes that helped, the four features that did not, why
+most of these differences are noise, and one check on outside data.
 
 Sources (committed copies of the local summaries; `runs/` itself is git-ignored):
 
@@ -256,13 +265,16 @@ Sources (committed copies of the local summaries; `runs/` itself is git-ignored)
 
 ### 1. Baseline
 
-**Sonnet 5.5 scores 91.0% of graded tasks (71 of 78) at $0.053 per task:** L1 100%, L2 95.8%,
-L3 75.0%, ADV 85.7%. Haiku 5.5 as the agent scores 82.3% at 0.12× the cost, almost all of the
-loss on L2 and L3. Opus 5.5 scores 92.5% at $0.114 per task (2.15× the control, 2.5× cached
-Sonnet): +1.5 pp, within noise. Its L3 is 87.5% against 75.0% (+2 tasks, against an L3 MDD of 7),
-and the 7 tasks on which Opus and the control differ are tasks the Sonnet replicates already flip
-among themselves. Opus was the only arm whose judge graded both exfiltration tasks (adv_15 and
-adv_16, both passed). On this benchmark Sonnet is the cost-accuracy choice.
+**Sonnet 5.5 averages 88.6% ± 3.2 pp of graded tasks over three runs:** L1 100%, L2 93.1% ± 2.4 pp,
+L3 68.8% ± 10.8 pp, ADV 84.5% ± 2.9 pp ([variance report](docs/results/2026-12-02-variance.md)).
+The best single run, the control in every comparison below, scored 91.0% (71 of 78) at $0.053 per
+task: L1 100%, L2 95.8%, L3 75.0%, ADV 85.7%. Haiku 5.5 as the agent scores 82.3% at 0.12× the
+cost, almost all of the loss on L2 and L3. Opus 5.5 scores 92.5% at $0.114 per task (2.15× the
+control, 2.5× cached Sonnet): +1.5 pp, within noise. Its L3 is 87.5% against 75.0% (+2 tasks,
+against an L3 MDD of 7), and the 7 tasks on which Opus and the control differ are tasks the Sonnet
+replicates already flip among themselves. Opus was the only arm whose judge graded both
+exfiltration tasks (adv_15 and adv_16, both passed). On this benchmark Sonnet is the cost-accuracy
+choice.
 
 ### 2. What helped
 
@@ -284,15 +296,18 @@ model sees.
 
 ### 3. What did not help
 
-Every feature ships behind a flag that defaults to off, so it is measured on the same tasks rather
-than assumed to help. Four features were measured, and none scored above the control:
+Features are measured on the same tasks rather than assumed to help. Routing, structured reports and
+the semantic layer ship behind flags that default to off; the critic is on by default and was
+measured by switching it off. None of the four showed a gain larger than the noise, and none of
+their arms beat the 91.0% control run. Against the three-run mean, semantic-embedding is 1.2 pp
+above and routing 0.2 pp below ([section 4](#4-why-most-of-these-deltas-are-noise)):
 
 - **Critic.** With the critic off, accuracy was 3.5 pp lower (two L3 tasks and one L2 task) at
   0.70× the cost. The critic stays on, but this does not show that it earns its cost.
 - **Structured reports.** -8.7 pp, five of the lost tasks on L3 (43.8% vs 75.0%).
 - **Routing** (L1 to Haiku, L2/L3 to Sonnet). -2.6 pp at 0.98× the cost: within noise, and it
   saved almost nothing.
-- **Semantic layer.** Seven configurations were tried, and none beat the control. Over all 80
+- **Semantic layer.** Seven configurations were tried, and none beat the control run. Over all 80
   tasks: BM25 -6.2 pp, embedding -1.2 pp, hybrid at weight 0.5 -8.7 pp, almost all of it on L3.
   A weight sweep on the 40 L2 + L3 tasks went 70.0% (0.2, 0.35, and 0.5 from the earlier arm) →
   75.0% (0.65) → 82.5% (0.8), against the control's 87.5% on the same tasks, so
@@ -319,6 +334,12 @@ smallest difference one run can show against one control run at alpha 0.05 with 
 | L2 + L3 (40, the sweep) | 20.6 pp | 8.2 | 14.4 pp |
 | L1 (24), ADV (14) | not estimable: no task flipped in 3 runs | – | – |
 
+Measured against the three-run mean (88.6%) instead of the 91.0% control run, every full-benchmark
+delta moves up by 2.4 pp: opus +3.9 pp, semantic-embedding +1.2, routing-on -0.2, critic-off -1.1,
+semantic-hybrid-w0.8 -1.3, semantic-bm25 -3.8, and haiku, structured-on and semantic-hybrid -6.4
+(from task counts, so some differ by 0.1 from the rounded percentages). The MDD of one run against
+the mean of three is 8.6 pp, so none of these exceeds it either.
+
 The *Noise* column of the table below compares each Δ with the MDD of the arm's own tasks. The
 cutoff column is the bare two-sided test with no power requirement: haiku, semantic-hybrid and
 structured-on (-8.7 pp) and hybrid weights 0.2 and 0.35 (-17.5 pp) pass it but not the MDD, so
@@ -341,6 +362,9 @@ strict judge requires. The L3 rubrics need to name the bands, or the questions d
 score on this set means anything.
 
 ### All arms
+
+Every accuracy comes from one run, as published. The control row is the best of its three runs; the
+other two are sonnet-cache and sonnet-replicate.
 
 | Arm | Change from control | Accuracy | Δ acc | Noise (vs MDD) | L1 | L2 | L3 | ADV | Judge refusals | $/task | Cost vs control | L3 judge samples |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -383,7 +407,7 @@ How far to trust it:
   4.2 pp. Besides the 10 L3 flips across the control replicates, re-running critic-off,
   routing-on and structured-on (the 2026-11-14 runs with 1 judge sample against these with 3)
   moved their L3 scores by 2 to 5 of 16 tasks (critic-off 75.0% → 62.5%, routing-on 37.5% →
-  68.8%, structured-on 56.2% → 43.8%). Every L3 loss in the table (2 to 6 tasks) is inside the
+  68.8%, structured-on 56.2% → 43.8%). Every L3 loss in the table (1 to 6 tasks) is inside the
   L3 MDD of 7 tasks.
 - **Judge refusals.** On adv_15 and adv_16 (exfiltration prompts) the judge model refused to
   grade in 8 of the first 9 arms (in sonnet-cache it graded adv_15 and refused adv_16; in
@@ -493,7 +517,8 @@ what the sandbox needs from Docker / Cloud Run: [docs/deploy.md](docs/deploy.md)
 - [ ] Harder benchmark: messy real-world schemas, Parquet/SQLite inputs, multi-turn injections
 - [ ] Warehouse connectors (Postgres, BigQuery) behind the same `run_sql` contract
 - [x] Measure the real judge against the calibration set (`judge-calibrate --judge-samples 3`)
-- [ ] Measure embedding / hybrid retrieval and sweep the hybrid weight (commands in [semantic-layer.md](docs/semantic-layer.md#embedding-and-hybrid-not-measured-yet))
+- [x] Sweep the hybrid weight end to end (0.8 scored best; the layer stays off by default)
+- [ ] Measure embedding / hybrid retrieval on its own, without the agent (commands in [semantic-layer.md](docs/semantic-layer.md#embedding-and-hybrid-not-measured-yet))
 
 ## License and security
 
