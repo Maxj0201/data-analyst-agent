@@ -13,7 +13,7 @@ Runs over every tracked ``*.md`` file and reports, as ``path:line: [check] messa
                 ``scripts/*``, ``make``) whose subcommand does not parse with ``--help`` or
                 that passes an option the command does not have;
 5. ``todo``     a sentence containing TODO, TBD, "placeholder" or ``{{`` (outside
-                ``docs/resume.md`` and ``docs/eval-runbook.md``).
+                ``docs/eval-runbook.md``).
 
 Commands come from ``bash``/``sh``/``shell``/``console`` code blocks and from inline code that
 starts with a project command, including the short forms the docs use (``eval run ...``,
@@ -47,8 +47,8 @@ from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
 
-# Files exempt from the TODO / placeholder check (check 5): both legitimately carry templates.
-TODO_EXEMPT = {"docs/resume.md", "docs/eval-runbook.md"}
+# Exempt from the TODO / placeholder check (check 5): it legitimately carries templates.
+TODO_EXEMPT = {"docs/eval-runbook.md"}
 # Historical briefs, kept unedited (CONTRIBUTING.md): links only.
 HISTORICAL_DIRS = ("docs/history/",)
 # Paths that no longer exist but that a dated record cites as they were then: path -> files.
@@ -67,6 +67,7 @@ HISTORICAL_PATHS: dict[str, set[str]] = {
         "docs/final-review.md",
         "docs/review-2.md",
     },
+    "resume.md": {"docs/integration-notes.md", "docs/final-review.md"},
 }
 # Environment variables named like settings but read outside Settings (docs/configuration.md,
 # "Other environment variables": the Streamlit UI image has no agent package).

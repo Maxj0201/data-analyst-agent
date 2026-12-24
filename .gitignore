@@ -24,6 +24,9 @@ traces/
 *.sqlite3
 .DS_Store
 
+# Interview prep is kept outside the public repo (a local copy here stays untracked).
+docs/resume.md
+
 # Screenshots and other images are only tracked under docs/assets/.
 *.png
 *.jpg

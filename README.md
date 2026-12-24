@@ -472,6 +472,8 @@ what the sandbox needs from Docker / Cloud Run: [docs/deploy.md](docs/deploy.md)
 | `benchmarks/` | generator, synthetic data, 80 task YAMLs, governed metrics and analyst vocabulary, judge calibration set |
 | `docs/` | architecture, design decisions, sandbox threat model, reviews, deploy, semantic layer, eval runbook, integration notes |
 
+Interview prep lives outside this repository.
+
 ## Roadmap
 
 - [x] Agent core, sandbox, eval harness, API/UI, MCP server
