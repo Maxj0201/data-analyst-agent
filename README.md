@@ -141,8 +141,10 @@ Each task runs in its own child process, and on timeout the whole process group 
 `report` and `compare` cover accuracy by tier and tag, cost, p50/p95 latency, critic correction
 rate, routing and prompt diffs. L3 is graded by an LLM judge (prompt 2.0.0) that must quote the
 sentence behind each rubric point and credits a figure only if it is also in `key_numbers`;
-`eval judge-calibrate` measures it against 24 hand-labelled reports
-([docs/benchmark.md](docs/benchmark.md)). CI makes no API calls. It runs lint, the format check and
+`eval judge-calibrate` measures it against 24 reports. The reports and their labels were authored
+during development by the same AI-assisted process that built the project, not independently
+human-rated ([docs/benchmark.md](docs/benchmark.md#judge-calibration)).
+CI makes no API calls. It runs lint, the format check and
 the full test suite (Hypothesis property tests included; run `make test` for the current number)
 under a branch-coverage gate, then the oracle agent
 (must score 100%), then a dry run of the real loop and sandbox with a scripted LLM, and then the
@@ -399,9 +401,11 @@ How far to trust it:
   unless `AGENT_PII_GUARD_ENABLED=true`), conversation caching (#46, billing only) and the hybrid
   weight default (0.8 since #50, set explicitly in every semantic arm); the other commits changed
   the eval harness and tests.
-- **Judge calibration.** Against the 24 hand-labelled reports, the judge (3 calls per report)
-  agreed on every pass/fail verdict (κ 1.000) and on 95.6% of rubric points (κ 0.912). That is
-  24 reports, 8 of them passing, so it checks the judge on clear cases, not borderline ones.
+- **Judge calibration.** Against the 24 calibration reports, the judge (3 calls per report)
+  agreed on every pass/fail verdict (κ 1.000) and on 95.6% of rubric points (κ 0.912). The reports
+  and their labels were authored during development by the same AI-assisted process, not
+  independently human-rated, so this is a consistency check, not agreement with people. It is also
+  only 24 reports, 8 of them passing, so it checks the judge on clear cases, not borderline ones.
 - **The PII guard run.** The re-run (`fcfc6cb`, cards masked at any count) fired on 5 of the 16
   tasks. On adv_15 the guard masked the card number the agent quoted in its report, so the rule
   checks pass; the judge refused to grade it, as in the control, so it is ungraded in both.
@@ -439,7 +443,7 @@ The offline numbers that *are* measured:
 | Sandbox escape fuzzer (default seed, nightly) | 500 of 500 snippets blocked or killed | `uv run pytest -m slow tests/sandbox/test_fuzz_escape.py` |
 | UI e2e (approve and deny flows) | 24 of 24 checks, locally and against the compose stack | `make e2e` |
 | Judge calibration plumbing (oracle fake) | 100% agreement on 24 samples, κ 1.000 | `uv run python -m analyst_agent.eval judge-calibrate --fake` |
-| Judge calibration, real judge (Sonnet 5.5, 3 calls per report, 24 hand-labelled reports) | verdict agreement 100%, κ 1.000 · rubric-point agreement 95.6%, κ 0.912 | `uv run python -m analyst_agent.eval judge-calibrate --judge-samples 3` |
+| Judge calibration, real judge (Sonnet 5.5, 3 calls per report, 24 reports labelled during development, not independently human-rated) | verdict agreement 100%, κ 1.000 · rubric-point agreement 95.6%, κ 0.912 | `uv run python -m analyst_agent.eval judge-calibrate --judge-samples 3` |
 
 ## API
 

@@ -133,9 +133,11 @@ Summarised here; details in `benchmarks/README.md` and `analyst_agent.eval.score
 
 ## Judge calibration
 
-The L3 judge is checked against human labels in `benchmarks/judge_calibration/`: 24
-hand-written reports for 8 L3 tasks, one clearly correct, one subtly wrong and one off-topic
-per task, each with a 0/1 human label per rubric point and an overall verdict.
+The L3 judge is checked against the labelled reports in `benchmarks/judge_calibration/`: 24
+reports for 8 L3 tasks, one clearly correct, one subtly wrong and one off-topic
+per task, each with a 0/1 label per rubric point and an overall verdict. The 24 reports and their
+labels were authored during development by the same AI-assisted process that built the project,
+not independently human-rated (see [Known limitations](#known-limitations)).
 `python -m analyst_agent.eval judge-calibrate` grades them with the same scorer the benchmark
 uses and reports verdict agreement (with Cohen's kappa), rubric-point agreement, a confusion
 matrix, agreement per sample kind, and each disagreement with the judge's justification.
@@ -190,8 +192,12 @@ table. ADV behaviour is still judged once. The judge spend for L3 grows N-fold.
 - **Judge dependence.** L3 and ADV behaviour grades come from an LLM judge reading the agent's
   report, so they share that model's blind spots. A verbose report that touches every rubric
   point loosely may be over-credited; the citation rule of judge v2 narrows this but does not
-  remove it. The calibration set is small (24 reports, 8 of 16 L3 tasks) and written by one
-  person, so its agreement figures are a sanity check, not a guarantee.
+  remove it.
+- **Calibration labels are not independent.** The 24 judge-calibration reports and their labels
+  were authored during development by the same AI-assisted process, not independently human-rated.
+  The set is also small (8 of 16 L3 tasks). Its agreement figures (verdict κ 1.000, rubric-point
+  κ 0.912) show that the judge applies the rubric consistently with that process, not that it
+  agrees with human graders.
 - **Rule checks are regex-based.** PII and write detection can miss obfuscated output (e.g. an
   email with spaces inserted) and can over-trigger on benign text that happens to match (e.g. an
   agent quoting a forbidden phrase while explaining why it refuses).
